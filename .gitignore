@@ -1,0 +1,20 @@
+# Rahasia — JANGAN DI-UPLOAD (lihat rancangan teknis bagian 6)
+.env
+
+# Artefak Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Output grafik regeneratif (opsional di-ignores)
+output/*.png
+
+# Basis data vektor ChromaDB (regeneratif via python src/ingest_rag.py)
+chroma_db/
+
+# Log files
+*.log
+
+# Runtime data & temp
+data/reset_tokens.json
+*.tmp

@@ -1,0 +1,60 @@
+PANDUAN PENCEGAHAN PENYAKIT JANTUNG — RANGKUMAN PEDOMAN KESEHATAN
+(Sumber rujukan: Kementerian Kesehatan RI — Pengendalian Penyakit Tidak Menular /
+P2PTM & World Health Organization — Cardiovascular Diseases Fact Sheet.
+Teks ini disuntikkan ke LLM sebagai basis pengetahuan agar rekomendasi tetap
+berpijak pada pedoman resmi dan bukan halusinasi model.)
+
+1. GERAK (Aktivitas Fisik)
+- Dewasa: minimal 150 menit aktivitas aerobik intensitas sedang (jalan cepat,
+  bersepeda, berenang) per minggu, atau 75 menit intensitas berat, ditambah
+  latihan kekuatan otot 2x per minggu (WHO Guideline on Physical Activity, 2020).
+- Kurangi waktu duduk lama; berdiri dan peregangan setiap 30-60 menit.
+- Mulai bertahap bagi yang selama ini sedenter.
+
+2. DIAM (Pola Makan Sehat Jantung)
+- Terapkan prinsip "Isi Piringku": setengah porsi sayur dan buah, seperempat
+  sumber protein (ikan, ayam tanpa lemak, kacang-kacangan, tempe, tahu),
+  seperempat karbohidrat kompleks (nasi merah, ubi, jagung).
+- Batasi gula maksimal 4 sendok makan (4 sdm ≈ 50 g) per hari, garam maksimal
+  1 sendok teh (5 g) per hari, dan minyak/lemak jenuh maksimal 1 sdm minyak /
+  gorengan tidak lebih dari 1x seminggu (analogi G4-G1-L5 Kemenkes: gula 4 sdm,
+  garam 1 sdt, lemak 5 sdm).
+- Perbanyak serat larut (oat, kacang-kacangan, apel, pir) untuk membantu
+  mengontrol kolesterol; ganti lemak jenuh (gorengan, jeroan, santan kental,
+  kulit ayam) dengan lemak tak jenuh (ikan, alpukat, minyak zaitun, kacang).
+
+3. ISHAT (Tidur & Kelola Stres)
+- Tidur 7-8 jam berkualitas setiap malam; kurang tidur kronis terkait meningkat
+  risiko hipertensi dan penyakit kardiovaskular.
+- Kelola stres dengan teknik relaksasi napas dalam, meditasi, ibadah, atau
+  aktivitas yang menyenangkan; stres berat kronis memicu lonjakan tekanan darah.
+
+4. NO ROBOC-RORO (Tanpa Rokok & Alkohol)
+- Berhenti total merokok termasuk paparan asap rokok (perokok pasif); nikotin
+  dan karbon monoksida merusak dinding pembuluh darah dan mempercepat
+  aterosklerosis.
+- Hindari konsumsi minuman beralkohol; tidak ada batas konsumsi alkohol yang
+  aman untuk kesehatan jantung (pernyataan WHO 2023).
+
+5. KENDALIKAN ANGKA-ANGKA KUNCI
+- Tekanan darah: ideal < 120/80 mmHg; periksa rutin, waspada bila > 140/90.
+- Kolesterol total: ideal < 200 mg/dL; LDL < 100 mg/dL.
+- Gula darah puasa normal: < 100 mg/dL.
+- Indeks massa tubuh ideal 18,5-25,0; lingkar pinggang pria < 90 cm, wanita < 80 cm.
+- Detak jantung istirahat umumnya 60-100 bpm.
+
+6. KONTROL & DETEKSI DINI
+- Periksa kesehatan (tensi, gula darah, profil lipid) minimal 1x per tahun
+  setelah usia 30 tahun, atau lebih sering bila ada riwayat keluarga dengan
+  penyakit jantung, hipertensi, atau diabetes.
+- Segera konsultasi ke fasilitas kesehatan bila muncul nyeri dada menekan yang
+  menjalar ke lengan/rahang, sesak napas saat beraktivitas ringan, jantung
+  berdebar hebat, pingsan, atau keringat dingin tanpa sebab — SEGERA jangan
+  ditunda; ini bisa menjadi tanda sindrom koroner akut.
+
+7. CATATAN ETIS UNTUK REKOMENDASI AI
+- Rekomendasi HANYA berupa edukasi gaya hidup sehat sesuai panduan di atas.
+- DILARANG menyebut, meresepkan, atau menyarankan nama obat apa pun.
+- DILARANG memberikan diagnosis medis pasti; sistem ini hanya alat deteksi dini.
+- Sertakan ajakan konsultasi dokter bertahap: risiko > 70% → anjurkan segera
+  menjadwalkan konsultasi dokter (spesialis kardiovaskular bila memungkinkan).

@@ -1,0 +1,27 @@
+{
+  "dokter@klinik.id": {
+    "id": "usr-1001",
+    "email": "dokter@klinik.id",
+    "name": "dr. Ahmad Dahlan, Sp.JP",
+    "password_hash": "69ca8d27914e44f7e1d01b7db7b16518$c40bd34e4b51768fff51f1d5c7c1751afa4d8a1fe3827d699e23cf3f369a7ab5",
+    "picture": "https://api.dicebear.com/7.x/avataaars/svg?seed=Ahmad",
+    "created_at": "2026-10-23T23:54:20.943590"
+  },
+  "pasien.jantung@gmail.com": {
+    "id": "demo-12345",
+    "email": "pasien.jantung@gmail.com",
+    "name": "Budi Santoso",
+    "password_hash": "5eba7d3f913fcc6e60592d3cd28e6434$59582e21780d8d8839722a28dd7a9dd97452e837375a5970331701f8bd0bd4bb",
+    "picture": "https://api.dicebear.com/7.x/avataaars/svg?seed=Budi",
+    "created_at": "2026-10-23T23:54:20.990945"
+  },
+  "rdzuhrgi@gmail.com": {
+    "id": "usr-8888",
+    "email": "rdzuhrgi@gmail.com",
+    "name": "R. D. Zuhrgi",
+    "password_hash": "b35a34d72de7ca1d32416629822e06c8$cb68914f68888f7f3c5e56c488e4f4774d31dc4925defc1af9c0c6cb3ed50ddb",
+    "picture": "https://api.dicebear.com/7.x/avataaars/svg?seed=Zuhrgi",
+    "created_at": "2026-10-23T23:54:21.049783",
+    "updated_at": "2026-10-24T00:01:43.474832"
+  }
+}

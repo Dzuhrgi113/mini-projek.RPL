@@ -1,0 +1,17 @@
+{
+  "cat__cp_asymptomatic": 0.1707,
+  "num__exang": 0.112,
+  "num__thalach": 0.1104,
+  "num__oldpeak": 0.1069,
+  "num__age": 0.0954,
+  "cat__cp_atypical angina": 0.0645,
+  "num__chol": 0.0643,
+  "num__trestbps": 0.0427,
+  "cat__sex_Female": 0.0366,
+  "cat__sex_Male": 0.0352,
+  "cat__thal_normal": 0.0329,
+  "cat__thal_reversable defect": 0.0198,
+  "cat__cp_non-anginal": 0.019,
+  "num__ca": 0.0168,
+  "cat__slope_upsloping": 0.0132
+}
