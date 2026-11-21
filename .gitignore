@@ -1,10 +1,14 @@
-# Rahasia — JANGAN DI-UPLOAD (lihat rancangan teknis bagian 6)
+# Rahasia — gunakan placeholder di .env.example
 .env
+.env.*
+!.env.example
 
 # Artefak Python
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+.venv/
+venv/
 
 # Output grafik regeneratif (opsional di-ignores)
 output/*.png
@@ -17,4 +21,11 @@ chroma_db/
 
 # Runtime data & temp
 data/reset_tokens.json
+data/users.json
+data/*.db
+data/*.sqlite
+data/*.sqlite3
 *.tmp
+
+# Cache / state lokal
+chroma_db/

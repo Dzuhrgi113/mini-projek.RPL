@@ -11,6 +11,8 @@ Cara pakai:
 """
 import os
 import sys
+import json
+import uuid
 
 # Konsol Windows (cp1252) tidak bisa mencetak emoji; paksa UTF-8 agar aman.
 if hasattr(sys.stdout, "reconfigure"):
@@ -21,8 +23,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import chromadb  # noqa: E402
 
-from rag_engine import (CHROMA_PATH, COLLECTION_NAME, EMBEDDING_MODEL,  # noqa: E402
-                        embed_texts)
+from rag_engine import (CHROMA_PATH, COLLECTION_MANIFEST, COLLECTION_NAME,  # noqa: E402
+                        EMBEDDING_MODEL, embed_texts)
 
 # Kandidat sumber knowledge base (Blueprint memakai .md; proyek ini punya .txt)
 KB_CANDIDATES = ["knowledge_base.md", "knowledge_base.txt"]
@@ -57,20 +59,19 @@ def build_vector_db(verbose: bool = True) -> int:
         text = f.read()
 
     client = chromadb.PersistentClient(path=CHROMA_PATH)
+    os.makedirs(CHROMA_PATH, exist_ok=True)
+    chunks = chunk_text(text)
+    if not chunks:
+        raise ValueError("Knowledge base kosong; koleksi aktif tidak diubah.")
 
-    # Hapus koleksi lama jika ada agar data selalu segar
-    try:
-        client.delete_collection(COLLECTION_NAME)
-    except Exception:
-        pass
-
-    collection = client.get_or_create_collection(
-        name=COLLECTION_NAME,
+    version = uuid.uuid4().hex[:12]
+    collection_name = f"{COLLECTION_NAME}_{version}"
+    collection = client.create_collection(
+        name=collection_name,
         metadata={"hnsw:space": "cosine", "embedding_model": EMBEDDING_MODEL,
                   "source": os.path.basename(kb_path)},
     )
 
-    chunks = chunk_text(text)
     BATCH = 20
     for start in range(0, len(chunks), BATCH):
         batch = chunks[start:start + BATCH]
@@ -82,9 +83,23 @@ def build_vector_db(verbose: bool = True) -> int:
             metadatas=[{"source": os.path.basename(kb_path), "chunk_index": i}
                        for i in range(start, start + len(batch))],
         )
+    if collection.count() != len(chunks):
+        raise RuntimeError("Verifikasi jumlah chunk gagal; koleksi aktif tidak diubah.")
+
+    manifest_tmp = COLLECTION_MANIFEST + ".tmp"
+    try:
+        with open(manifest_tmp, "w", encoding="utf-8") as f:
+            json.dump({"collection": collection_name}, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(manifest_tmp, COLLECTION_MANIFEST)
+    finally:
+        if os.path.exists(manifest_tmp):
+            os.remove(manifest_tmp)
+
     if verbose:
         print(f"✅ Berhasil memproses {len(chunks)} chunk dari "
-              f"{os.path.basename(kb_path)} ke ChromaDB ({CHROMA_PATH})!")
+              f"{os.path.basename(kb_path)} ke ChromaDB ({collection_name}).")
     return len(chunks)
 
 

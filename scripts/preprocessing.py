@@ -15,6 +15,7 @@ Kebijakan preprocessing (hasil analisis Data Understanding):
 """
 import numpy as np
 import pandas as pd
+from pathlib import Path
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
@@ -39,7 +40,10 @@ THAL_MAP = {"normal": 1, "fixed defect": 3, "reversable defect": 7}
 def load_raw(path: str = "data/heart_disease.csv") -> pd.DataFrame:
     """Muat dataset mentah UCI (gabungan beberapa rumah sakit).
     Normalisasi nama kolom: file ini memakai 'thalch', standar UCI 'thalach'."""
-    df = pd.read_csv(path)
+    candidate = Path(path)
+    if not candidate.is_absolute():
+        candidate = Path(__file__).resolve().parents[1] / candidate
+    df = pd.read_csv(candidate)
     return df.rename(columns={"thalch": "thalach"})
 
 
@@ -96,17 +100,28 @@ def prepare_input(raw_values: dict) -> pd.DataFrame:
     menjadi satu baris DataFrame siap model, dengan pembersihan yang sama
     seperti training (nol klinis-mustahil -> NaN, dll)."""
     row = dict(raw_values)
-    # Normalisasi nilai string kategori -> angka kode
-    for col, mapping in [("cp", CP_MAP), ("restecg", RESTECG_MAP),
-                         ("slope", SLOPE_MAP), ("thal", THAL_MAP)]:
-        if col in row and isinstance(row[col], str) and row[col] in mapping:
-            row[col] = mapping[row[col]]
-    if "sex" in row and isinstance(row["sex"], str):
-        row["sex"] = 1 if row["sex"].lower().startswith("m") else 0
-    if "fbs" in row:
-        row["fbs"] = int(bool(row["fbs"]) in (True, 1, "1", "TRUE", "true"))
-    if "exang" in row:
-        row["exang"] = int(bool(row["exang"]) in (True, 1, "1", "TRUE", "true"))
+    # Keep categorical labels as strings: the fitted OneHotEncoder is trained
+    # on the source labels, not on the legacy numeric category maps above.
+    for col in ("fbs", "exang"):
+        if col not in row:
+            continue
+        value = row[col]
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            binary = {
+                "true": 1, "1": 1, "yes": 1, "y": 1,
+                "false": 0, "0": 0, "no": 0, "n": 0,
+            }
+            row[col] = binary.get(normalized, np.nan)
+        elif isinstance(value, (bool, np.bool_)):
+            row[col] = int(value)
+        else:
+            try:
+                numeric = float(value)
+            except (TypeError, ValueError):
+                row[col] = np.nan
+            else:
+                row[col] = int(numeric) if numeric in (0, 1) else np.nan
 
     df = pd.DataFrame([row])
     # Kosongkan fitur yang tidak ikut diinput (mis. dokumen lab hanya punya sebagian)
@@ -115,7 +130,7 @@ def prepare_input(raw_values: dict) -> pd.DataFrame:
             df[col] = np.nan
     for col in ["trestbps", "chol", "thalach"]:
         df[col] = pd.to_numeric(df[col], errors="coerce").replace({0: np.nan})
-    for col in ["age", "fbs", "exang", "oldpeak", "ca", "cp", "restecg", "slope", "thal"]:
+    for col in ["age", "fbs", "exang", "oldpeak", "ca"]:
         if col in df.columns:
             df[col] = pd.to_numeric(df[col], errors="coerce")
     return df[ALL_FEATURES]

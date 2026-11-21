@@ -1,0 +1,157 @@
+PANGKALAN PENGETAHUAN KESEHATAN KARDIOVASKULAR (HEART HEALTH KNOWLEDGE BASE)
+
+Dokumen ini berisi pedoman resmi, referensi medis preventif, serta protokol gaya hidup sehat untuk pencegahan dan manajemen risiko penyakit jantung.
+
+1. PARAMETER KRITIS & INDIKATOR KLINIS
+
+A. Tekanan Darah Istirahat (Resting Blood Pressure / trestbps)
+
+Normal: < 120/80 mmHg.
+
+Pre-Hipertensi / Waspada: 120 - 129 / < 80 mmHg.
+
+Hipertensi Derajat 1: 130 - 139 / 80 - 89 mmHg.
+
+Hipertensi Derajat 2: ≥ 140 / ≥ 90 mmHg.
+
+Dampak Kardiovaskular: Tekanan darah tinggi membuat jantung bekerja lebih keras untuk memompa darah, menyebabkan penebalan otot jantung (hipertrofi) dan kerusakan arteri.
+
+B. Kadar Kolesterol Serum (Serum Cholesterol / chol)
+
+Ideal: < 200 mg/dL.
+
+Batas Tinggi (Borderline): 200 - 239 mg/dL.
+
+Tinggi (High Risk): ≥ 240 mg/dL.
+
+Dampak Kardiovaskular: Kelebihan kolesterol LDL memicu pembentukan plak (aterosklerosis) di dinding pembuluh darah koroner, mempersempit aliran darah ke jantung.
+
+C. Gula Darah Puasa (Fasting Blood Sugar / fbs)
+
+Normal: < 100 mg/dL (Kode 0).
+
+Pre-Diabetes / Tinggi: > 120 mg/dL (Kode 1).
+
+Dampak Kardiovaskular: Kadar gula darah yang tinggi secara kronis merusak pembuluh darah dan saraf yang mengontrol jantung.
+
+D. Detak Jantung Maksimal (Maximum Heart Rate / thalach)
+
+Rumus Estimasi Normal: 220 dikurangi Usia Pasien.
+
+Interpretasi Rendah: Detak jantung maksimal yang terlalu rendah saat pengujian beban fisik dapat mengindikasikan gangguan fungsi pemompaan jantung atau respon kronotropik yang buruk.
+
+E. Tipe Nyeri Dada (Chest Pain Type / cp)
+
+Tipe 0 (Typical Angina): Rasa tertekan, berat, atau terbakar di dada tengah yang menjalar ke lengan kiri, rahang, atau punggung. Dipicu oleh aktivitas atau stres.
+
+Tipe 1 (Atypical Angina): Nyeri dada dengan karakteristik tidak khas, sering kali terjadi saat istirahat.
+
+Tipe 2 (Non-anginal Pain): Nyeri dada tajam yang dipengaruhi oleh posisi tubuh atau pernapasan (bukan berasal dari jantung).
+
+Tipe 3 (Asymptomatic): Tanpa gejala nyeri dada, namun hasil rekam medis menunjukkan kelainan.
+
+2. PANDUAN NUTRISI DAN DIET SEHAT JANTUNG
+
+A. Pola Makan DASH (Dietary Approaches to Stop Hypertension)
+
+Tujuan Utama: Menurunkan tekanan darah dan kadar kolesterol LDL.
+
+Prinsip Utama:
+
+Perbanyak konsumsi sayuran hijau (bayam, brokoli, kale) dan buah-buahan segar (pisang, jeruk, beri).
+
+Utamakan biji-bijian utuh (oatmeal, beras merah, roti gandum utuh).
+
+Pilih susu dan produk olahannya yang bebas lemak atau rendah lemak.
+
+Batasi lemak jenuh, lemak trans, daging merah berlemak, dan makanan manis.
+
+B. Batasan Natrium (Garam)
+
+Rekomendasi Harian: Maksimal 2.000 mg natrium per hari (setara dengan 1 sendok teh garam dapur).
+
+Pantangan: Makanan kaleng, mi instan, saus kemasan, kecap berlebih, daging olahan (sosis, kornet, ham), dan makanan ringan asin.
+
+Alternatif Pembuat Rasa: Gunakan rempah alami seperti bawang putih, jahe, ketumbar, perasan jeruk nipis, atau oregano.
+
+C. Pemilihan Lemak Sehat (Mengatasi Kolesterol Tinggi)
+
+Lemak Baik (Sangat Direkomendasikan):
+
+Lemak tak jenuh tunggal & ganda: Minyak zaitun, alpukat, kacang almond, walnut.
+
+Asam lemak Omega-3: Ikan laut segar (salmon, sarden, kembung, tuna) minimal 2 kali seminggu.
+
+Lemak Buruk (Wajib Dihindari):
+
+Lemak jenuh: Daging sapi/kambing berlemak, kulit ayam, mentega, minyak kelapa sawit berlebih.
+
+Lemak trans: Makanan gorengan (deep-fried), margarin padat, biskuit, dan kue kemasan.
+
+D. Manajemen Karbohidrat & Gula (Gula Darah Puasa > 120 mg/dL)
+
+Karbohidrat Kompleks (Serat Tinggi): Ubi jalar, singkong rebus, quinoa, kacang merah, dan oat. Serat membantu memperlambat penyerapan gula dan kolesterol.
+
+Pantangan Gula Tambahan: Minuman kemasan bersoda, boba, kopi manis kekinian, sirup, dan kue manis.
+
+Aturan Piring Makan: 50% piring berisi sayur & buah, 25% protein bersih (ikan/tahu/tempe/dada ayam tanpa kulit), 25% karbohidrat kompleks.
+
+3. PANDUAN AKTIVITAS FISIK & OLAHRAGA TERUKUR
+
+A. Ketentuan Umum Olahraga Kardio
+
+Frekuensi: 150 menit per minggu dengan intensitas sedang (misal: 30 menit per hari, 5 hari seminggu).
+
+Jenis Olahraga Aman: Jalan cepat, bersepeda santai, berenang, aerobik low-impact, dan senam jantung sehat.
+
+B. Batasan untuk Pasien Berisiko Tinggi / Nyeri Dada
+
+Dilarang keras: Olahraga dengan lonjakan beban mendadak seperti angkat beban berat, sprint cepat, futsal kompetitif, atau olahraga ekstrem.
+
+Aturan Pemanasan & Pendinginan: Wajib melakukan pemanasan minimal 10 menit sebelum latihan dan pendinginan 10 menit setelahnya untuk mencegah fluktuasi tekanan darah yang drastis.
+
+Tanda Berhenti Segera: Jika saat berolahraga pasien merasakan pusing, sesak napas berat, jantung berdebar tidak teratur, atau nyeri dada, segera hentikan aktivitas dan duduk beristirahat.
+
+4. MANAJEMEN GAYA HIDUP & PERILAKU
+
+A. Berhenti Merokok total (Stop Smoking)
+
+Nicotine dalam rokok mempercepat detak jantung dan menaikkan tekanan darah.
+
+Karbon monoksida dari asap rokok mengurangi jumlah oksigen yang dapat diangkut oleh darah ke jantung.
+
+Memicu penumpukan plak koroner 2-3 kali lebih cepat dibandingkan non-perokok.
+
+B. Kebiasaan Tidur & Manajemen Stres
+
+Pola Tidur: Cukupi waktu tidur 7-8 jam per malam. Kurang tidur kronis meningkatkan hormon stres (kortisol) yang memperburuk hipertensi.
+
+Teknik Relaksasi Stres: Lakukan latihan pernapasan dalam (metode 4-7-8) selama 10 menit setiap hari, meditasi ringan, atau yoga untuk menenangkan saraf simpatis.
+
+5. PROTOKOL KRISIS & TINDAKAN DARURAT (RISIKO > 70%)
+
+A. Gejala Peringatan Dini Serangan Jantung
+
+Nyeri atau rasa tertekan di bagian tengah dada yang berlangsung lebih dari beberapa menit.
+
+Rasa sakit yang menjalar ke bahu, lengan kiri, leher, rahang, atau punggung.
+
+Disertai keringat dingin, mual, pusing mendadak, atau sesak napas.
+
+B. Langkah Pertolongan Pertama Non-Medis
+
+Istirahat Total: Minta pasien segera duduk atau berbaring dengan posisi kepala sedikit lebih tinggi (posisi setengah duduk).
+
+Longgarkan Pakaian: Buka kancing baju atas dan kendurkan ikat pinggang untuk mempermudah pernapasan.
+
+Cari Bantuan Medis Segera: Hubungi layanan ambulans gawat darurat (119 di Indonesia) atau segera antar ke Instalasi Gawat Darurat (IGD) rumah sakit terdekat.
+
+Dilarang Menyetir Sendiri: Pasien berisiko tinggi atau yang sedang mengalami serangan jantung dilarang keras mengendarai kendaraan sendiri.
+
+6. BATASAN ETIKA & KEAMANAN SISTEM AI (DISCLAIMER)
+
+Sistem ini bertindak sebagai alat bantu edukasi pencegahan dan deteksi dini berbasis statistik data, BUKAN pengganti diagnosis medis resmi dari dokter spesialis jantung.
+
+AI DILARANG memberikan resep obat keras (seperti obat antihipertensi, obat penurun kolesterol statin, atau pengencer darah).
+
+Selalu sarankan pasien untuk melakukan verifikasi hasil analisis dengan pemeriksaan laboratorium dan konsultasi klinis langsung dengan tenaga medis profesional.

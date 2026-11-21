@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
 """Profiling dataset heart_disease_uci.csv (Tahap Data Understanding CRISP-DM)."""
+from pathlib import Path
+
 import pandas as pd
 
 pd.set_option("display.width", 200)
 pd.set_option("display.max_columns", 50)
 
-df = pd.read_csv("data/heart_disease.csv")
+DATASET = Path(__file__).resolve().parents[1] / "data" / "heart_disease.csv"
+df = pd.read_csv(DATASET)
 
 print("SHAPE:", df.shape)
 print("\nDTYPES:\n", df.dtypes)

@@ -1,24 +1,47 @@
 # -*- coding: utf-8 -*-
 """
-Mesin Pencari RAG & Integrasi LLM (Gemini)
-==========================================
+Mesin Pencari RAG & Integrasi LLM (9Router -> Gemini)
+=====================================================
 Sesuai Master Blueprint bagian 4 (RAG Layer & LLM Generation Layer) dan
 bagian 5 Step 4: mencari konteks rekomendasi paling relevan dari ChromaDB
-berdasarkan indikator lab pasien, lalu meracik narasi saran dengan Gemini.
+berdasarkan indikator lab pasien, lalu meracik narasi saran dengan LLM.
+
+Generasi teks memakai model support_1 pada gateway 9Router (peran
+`ROLE_RAG`) lebih dulu; bila router mati/tidak terkonfigurasi, sistem jatuh
+kembali ke Gemini langsung sehingga perilaku lama tetap terjaga.
 
 Provider embedding: Gemini `gemini-embedding-001` (3072 dim) agar ruang vektor
-antara ingestion dan query selalu konsisten.
+antara ingestion dan query selalu konsisten (tetap di Gemini, karena model
+router pada allowlist adalah model teks murni).
 """
 import os
+import json
+import re
 
 import chromadb
+
+try:
+    import ai_router
+except ImportError:  # pragma: no cover
+    ai_router = None
 
 EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROMA_PATH = os.path.join(_ROOT, "chroma_db")
 COLLECTION_NAME = "jantung_kb"
+COLLECTION_MANIFEST = os.path.join(CHROMA_PATH, "active_collection.json")
 
 _genai_ready = False
+
+
+def _router_chat(prompt: str, role: str) -> str | None:
+    """Coba generasi teks lewat gateway 9Router; None bila tidak tersedia."""
+    if ai_router is None:
+        return None
+    try:
+        return ai_router.chat(prompt, role=role)
+    except Exception:
+        return None
 
 
 def _ensure_genai():
@@ -38,6 +61,7 @@ def _ensure_genai():
         import google.generativeai as genai
         genai.configure(api_key=api_key)
         _genai_ready = True
+
     except ImportError:
         return False
     return True
@@ -57,6 +81,18 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
     if emb and isinstance(emb[0], (int, float)):
         emb = [emb]  # single text was embedded
     return emb
+
+
+def active_collection_name() -> str:
+    """Resolve the atomically published knowledge-base collection."""
+    try:
+        with open(COLLECTION_MANIFEST, encoding="utf-8") as file:
+            name = json.load(file).get("collection", "")
+        if re.fullmatch(r"jantung_kb(?:_[a-f0-9]{12})?", name):
+            return name
+    except (OSError, ValueError, AttributeError):
+        pass
+    return COLLECTION_NAME
 
 
 def build_query(data_pasien: dict) -> str:
@@ -105,7 +141,14 @@ def is_rag_available(auto_build: bool = True) -> bool:
             build_vector_db()
         except Exception:
             return False
-    return os.path.exists(CHROMA_PATH)
+    if not os.path.exists(os.path.join(CHROMA_PATH, "chroma.sqlite3")):
+        return False
+    try:
+        client = chromadb.PersistentClient(path=CHROMA_PATH)
+        client.get_collection(active_collection_name())
+        return True
+    except Exception:
+        return False
 
 
 def retrieve_context(data_pasien: dict, n_results: int = 3) -> str | None:
@@ -113,7 +156,7 @@ def retrieve_context(data_pasien: dict, n_results: int = 3) -> str | None:
     Mengembalikan teks konteks gabungan, atau None bila RAG tidak tersedia."""
     try:
         client = chromadb.PersistentClient(path=CHROMA_PATH)
-        collection = client.get_collection(COLLECTION_NAME)
+        collection = client.get_collection(active_collection_name())
         query_vec = embed_texts([build_query(data_pasien)])[0]
         results = collection.query(query_embeddings=[query_vec], n_results=n_results)
         docs = [d for d in (results.get("documents") or [[]])[0] if d]
@@ -126,15 +169,13 @@ def retrieve_context(data_pasien: dict, n_results: int = 3) -> str | None:
 
 def get_rag_recommendation(data_pasien: dict, probabilitas_risiko: float) -> str | None:
     """Blueprint §5 Step 4: paket [Data Lab] + [Risiko ML] + [Konteks RAG] +
-    [Guardrails] -> narasi rekomendasi personal dari Gemini.
-    Return None bila panggilan gagal (pemanggil wajib punya fallback)."""
+    [Guardrails] -> narasi rekomendasi personal dari LLM router (fallback
+    Gemini). Return None bila seluruh panggilan gagal (pemanggil wajib punya
+    fallback)."""
     context = retrieve_context(data_pasien)
     if context is None:
         return None
-    if not _ensure_genai():
-        return None
 
-    import google.generativeai as genai
     prompt = f"""
     Kamu adalah asisten edukasi kesehatan jantung virtual.
 
@@ -154,6 +195,14 @@ def get_rag_recommendation(data_pasien: dict, probabilitas_risiko: float) -> str
     5. Selalu tutup dengan disclaimer:
        "Catatan: Analisis ini merupakan edukasi deteksi dini berbasis AI, bukan pengganti diagnosis medis resmi dokter."
     """
+    # 1) Router 9Router — model support_1 (rekomendasi dari konteks RAG)
+    teks = _router_chat(prompt, getattr(ai_router, "ROLE_RAG", "support1"))
+    if teks:
+        return teks
+    # 2) Fallback: Gemini langsung (perilaku lama)
+    if not _ensure_genai():
+        return None
+    import google.generativeai as genai
     try:
         model = genai.GenerativeModel(os.getenv("GEMINI_MODEL", "gemini-3.5-flash"))
         return model.generate_content(prompt, request_options={"timeout": 90}).text

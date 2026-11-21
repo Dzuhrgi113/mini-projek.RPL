@@ -16,6 +16,7 @@ dengan dukungan ROC-AUC.
 import json
 import os
 import sys
+from pathlib import Path
 
 import joblib
 import matplotlib
@@ -35,8 +36,9 @@ from preprocessing import (ALL_FEATURES, TARGET, build_training_frame,
                            load_raw, make_preprocessor)
 
 RANDOM_STATE = 42
-OUT = "output"
-MODELS_DIR = "models"
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "output"
+MODELS_DIR = ROOT / "models"
 os.makedirs(OUT, exist_ok=True)
 os.makedirs(MODELS_DIR, exist_ok=True)
 
@@ -46,25 +48,25 @@ def run_eda(df_clean: pd.DataFrame, df_raw: pd.DataFrame) -> None:
     fig, ax = plt.subplots(figsize=(8, 5))
     df_clean.groupby(TARGET)["age"].plot(kind="hist", ax=ax, alpha=0.6, legend=True)
     ax.set_title("Distribusi Usia per Target")
-    fig.tight_layout(); fig.savefig(f"{OUT}/eda_age_by_target.png"); plt.close(fig)
+    fig.tight_layout(); fig.savefig(OUT / "eda_age_by_target.png"); plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(7, 5))
     df_clean[TARGET].value_counts().plot(kind="bar", ax=ax, color=["#2ca02c", "#d62728"])
     ax.set_xticklabels(["Sehat (0)", "Sakit (1)"], rotation=0)
     ax.set_title("Kelas Target (setelah binerisasi num>0)")
-    fig.tight_layout(); fig.savefig(f"{OUT}/eda_target_balance.png"); plt.close(fig)
+    fig.tight_layout(); fig.savefig(OUT / "eda_target_balance.png"); plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(9, 6))
     corr = df_clean.corr(numeric_only=True)[TARGET].drop(TARGET).sort_values()
     corr.plot(kind="barh", ax=ax, color=np.where(corr > 0, "#d62728", "#2ca02c"))
     ax.set_title("Korelasi Fitur numerik dengan Target")
-    fig.tight_layout(); fig.savefig(f"{OUT}/eda_correlation.png"); plt.close(fig)
+    fig.tight_layout(); fig.savefig(OUT / "eda_correlation.png"); plt.close(fig)
 
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
     for a, col in zip(axes, ["thalach", "chol"]):
         df_clean.boxplot(column=col, by=TARGET, ax=a)
         a.set_title(f"{col} vs Target")
-    fig.suptitle(""); fig.tight_layout(); fig.savefig(f"{OUT}/eda_boxplots.png"); plt.close(fig)
+    fig.suptitle(""); fig.tight_layout(); fig.savefig(OUT / "eda_boxplots.png"); plt.close(fig)
 
 
 def get_candidates() -> dict:
@@ -88,7 +90,7 @@ def get_candidates() -> dict:
 
 
 def main() -> None:
-    df_raw = load_raw("data/heart_disease.csv")
+    df_raw = load_raw(str(ROOT / "data" / "heart_disease.csv"))
     df = build_training_frame(df_raw)
     run_eda(df, df_raw)
 
@@ -144,7 +146,7 @@ def main() -> None:
         "recommended_threshold": round(rec_threshold, 3),
         "n_train": int(len(X_tr)), "n_test": int(len(X_te)),
     }
-    with open(f"{MODELS_DIR}/metrics.json", "w", encoding="utf-8") as f:
+    with open(MODELS_DIR / "metrics.json", "w", encoding="utf-8") as f:
         json.dump(metrics, f, indent=2, ensure_ascii=False)
 
     # Feature importance (RF / boosted: impurity-based)
@@ -153,14 +155,14 @@ def main() -> None:
         feat_names = best_pipe.named_steps["prep"].get_feature_names_out()
         imp = dict(sorted(zip(feat_names, clf.feature_importances_.round(4)),
                           key=lambda kv: -kv[1])[:15])
-        with open(f"{MODELS_DIR}/feature_importance.json", "w", encoding="utf-8") as f:
+        with open(MODELS_DIR / "feature_importance.json", "w", encoding="utf-8") as f:
             json.dump(imp, f, indent=2, ensure_ascii=False)
 
         fig, ax = plt.subplots(figsize=(8, 6))
         names, vals = list(imp.keys())[::-1], list(imp.values())[::-1]
         ax.barh(names, vals, color="#1f77b4")
         ax.set_title(f"Top-15 Feature Importance ({best_name})")
-        fig.tight_layout(); fig.savefig(f"{OUT}/model_feature_importance.png"); plt.close(fig)
+        fig.tight_layout(); fig.savefig(OUT / "model_feature_importance.png"); plt.close(fig)
 
     # Grafik evaluasi hold-out
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
@@ -169,15 +171,14 @@ def main() -> None:
     fpr, tpr, _ = roc_curve(y_te, y_prob)
     axes[1].plot(fpr, tpr, label=f"ROC-AUC={roc_auc_score(y_te, y_prob):.3f}")
     axes[1].plot([0, 1], [0, 1], "k--"); axes[1].legend(); axes[1].set_title("Kurva ROC")
-    fig.tight_layout(); fig.savefig(f"{OUT}/model_evaluation.png"); plt.close(fig)
+    fig.tight_layout(); fig.savefig(OUT / "model_evaluation.png"); plt.close(fig)
 
     # Simpan artefak
-    joblib.dump(best_pipe, f"{MODELS_DIR}/best_model.pkl")
+    joblib.dump(best_pipe, MODELS_DIR / "best_model.pkl")
     print(f"\nEvaluasi hold-out: {json.dumps(metrics['test'], indent=2)}")
     print(f"Threshold disarankan (recall>=0.90): {rec_threshold:.3f}")
-    print(f"Artefak tersimpan di {MODELS_DIR}/best_model.pkl")
+    print(f"Artefak tersimpan di {MODELS_DIR / 'best_model.pkl'}")
 
 
 if __name__ == "__main__":
     main()
-

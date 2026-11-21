@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""
-Sistem Cerdas Prediksi & Rekomendasi Risiko Penyakit Jantung
-=============================================================
-Implementasi Predictive AI (Machine Learning scikit-learn/XGBoost) dan
-Generative AI (Google Gemini LLM) Terintegrasi pada satu aplikasi Streamlit.
+"""Archived static UI prototype.
+
+This file used HTML/JavaScript controls that could not submit values to the
+Python prediction pipeline. The supported application is the repository-root
+``app.py``. Keep this prototype only as a visual reference; do not use it with
+patient data.
 """
 import io
 import json
