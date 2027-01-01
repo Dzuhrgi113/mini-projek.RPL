@@ -2621,15 +2621,24 @@ if auth_code and "user" not in st.session_state:
     with st.spinner("Memverifikasi login dengan Akun Google..."):
         user_profile = exchange_code_for_profile(auth_code)
         if user_profile:
-            st.session_state["logged_in"] = True
-            st.session_state["user"] = {
-                "id": user_profile.get("id", ""),
-                "email": user_profile.get("email", ""),
-                "name": user_profile.get("name", user_profile.get("email", "Pengguna")),
-                "picture": user_profile.get("picture", ""),
-            }
-            st.query_params.clear()
-            st.rerun()
+            local_user, local_user_error = (
+                auth_manager.get_or_create_google_user(user_profile)
+                if auth_manager else (None, "Modul autentikasi tidak tersedia.")
+            )
+            if local_user:
+                st.session_state["logged_in"] = True
+                st.session_state["user"] = {
+                    "id": local_user.get("id", ""),
+                    "email": local_user.get("email", ""),
+                    "name": local_user.get("name", user_profile.get("email", "Pengguna")),
+                    "picture": local_user.get("picture", ""),
+                    "google_id": local_user.get("google_id", ""),
+                }
+                st.query_params.clear()
+                st.rerun()
+            else:
+                st.query_params.clear()
+                st.error(local_user_error or "Akun Google tidak dapat disiapkan saat ini.")
 
 # Pemulihan kata sandi kini menggunakan kode OTP dari email.
 # Blok reset_token lama tetap dibiarkan untuk kompatibilitas tautan lama.
