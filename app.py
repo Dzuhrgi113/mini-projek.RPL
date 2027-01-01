@@ -2695,16 +2695,7 @@ if "user" not in st.session_state:
     st.session_state.setdefault("logged_in", False)
     login_url = generate_google_auth_url() if HAS_GOOGLE_AUTH else "#"
 
-    # Helper untuk memuat aset base64
-    def _get_asset_b64(fname):
-        fp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", fname)
-        if os.path.exists(fp):
-            with open(fp, "rb") as fh:
-                return base64.b64encode(fh.read()).decode("utf-8")
-        return ""
-
-    illus_b64 = _get_asset_b64("heart_ai_illustration.png")
-    icon_b64 = _get_asset_b64("medical_heart_icon.png")
+    illus_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "heart_ai_illustration.png")
 
     # CSS Khusus Layar Login Modern Medis
     st.markdown("""
@@ -2890,9 +2881,10 @@ div[data-testid="column"] {{
 
     with col_hero:
       if st.session_state["auth_mode"] != "reset":
-        # Ilustrasi Vektor Jantung AI Modern
-        if illus_b64:
-            illus_markup = f'<img src="data:image/png;base64,{illus_b64}" alt="AI Heart Illustration" style="max-width:400px;width:100%;height:auto;border-radius:24px;filter:drop-shadow(0 12px 28px rgba(10,114,149,0.12));margin-bottom:18px;display:block;" />'
+        # Gunakan komponen media Streamlit agar gambar tetap termuat setelah rerun.
+        if os.path.isfile(illus_path):
+            st.image(illus_path, width=400, alt="Ilustrasi AI dan jantung")
+            illus_markup = ""
         else:
             illus_markup = """
             <div style="background: radial-gradient(circle, #e0f2fe 0%, #bae6fd 100%); border-radius: 24px; padding: 40px; text-align: center; margin-bottom: 20px;">
@@ -3004,14 +2996,11 @@ div[data-testid="column"] {{
                 st.rerun()
       elif st.session_state["auth_mode"] == "login":
         # Header Logo Medis di Dalam Kartu
-        if icon_b64:
-            icon_markup = f'<img src="data:image/png;base64,{icon_b64}" alt="Heart AI Logo" style="height:36px;width:auto;" />'
-        else:
-            icon_markup = """
-            <svg width="34" height="34" viewBox="0 0 24 24" fill="#0a7295">
-              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-            </svg>
-            """
+        icon_markup = """
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="#0a7295" aria-hidden="true">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+        </svg>
+        """
 
         # Tampilan 1: Mode Masuk (Login)
         if st.session_state["auth_mode"] == "login":
@@ -4527,7 +4516,7 @@ if os.path.exists(fp_nav_ico):
     with open(fp_nav_ico, "rb") as fh:
         nav_icon_b64 = base64.b64encode(fh.read()).decode("utf-8")
 
-nav_logo_tag = f'<img src="data:image/png;base64,{nav_icon_b64}" alt="Logo" style="height:38px;width:auto;" />' if nav_icon_b64 else (
+nav_logo_tag = f'<img src="data:image/jpeg;base64,{nav_icon_b64}" alt="Logo El Rahma" style="height:38px;width:auto;" />' if nav_icon_b64 else (
     '<svg width="40" height="40" viewBox="0 0 48 48" fill="none">'
     '<path d="M24 40C24 40 7 28 7 16C7 10.4772 11.4772 6 17 6C20.3197 6 23.2384 7.61695 24.8789 10.0913C26.5194 7.61695 29.4381 6 32.7578 6C38.2806 6 42.7578 10.4772 42.7578 16C42.7578 28 25.7578 40 25.7578 40L24 40Z" fill="#ef4444"/>'
     '<path d="M11 21H17L20 15L24 27L28 18L31 21H37" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>'
