@@ -3010,7 +3010,7 @@ div[data-testid="column"] {{
             register_success_msg = st.session_state.pop("register_success_msg", None)
             if register_success_msg:
                 st.success(register_success_msg)
-            st.markdown(f"""
+            st.html(textwrap.dedent(f"""
             <div class="fade-in-up modern-white-card">
               <div style="display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:16px;">
                 {icon_markup}
@@ -3025,7 +3025,7 @@ div[data-testid="column"] {{
                 Masuk ke akun Anda untuk memulai analisis
               </div>
             </div>
-            """, unsafe_allow_html=True)
+            """))
 
             with st.form("form_login_manual", clear_on_submit=False):
                 login_email = st.text_input("Email atau Username", placeholder="[ Masukkan email Anda ]")
