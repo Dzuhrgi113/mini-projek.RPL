@@ -22,14 +22,28 @@ GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
 DEFAULT_REDIRECT_URI = "http://127.0.0.1:8765/"
 
 
+def _setting(name: str, default: str = "") -> str:
+    """Read a setting from the process environment or Streamlit Cloud secrets."""
+    value = os.getenv(name, "").strip()
+    if value:
+        return value
+    try:
+        import streamlit as st
+
+        value = st.secrets.get(name, default)
+    except Exception:
+        value = default
+    return str(value).strip()
+
+
 def get_config() -> dict[str, str] | None:
-    """Read the dedicated Gmail OTP OAuth settings from environment."""
+    """Read the dedicated Gmail OTP OAuth settings."""
     config = {
-        "client_id": os.getenv("GMAIL_OTP_CLIENT_ID", "").strip(),
-        "client_secret": os.getenv("GMAIL_OTP_CLIENT_SECRET", "").strip(),
-        "redirect_uri": os.getenv("GMAIL_OTP_REDIRECT_URI", DEFAULT_REDIRECT_URI).strip(),
-        "refresh_token": os.getenv("GMAIL_OTP_REFRESH_TOKEN", "").strip(),
-        "sender_email": os.getenv("GMAIL_OTP_SENDER_EMAIL", "").strip(),
+        "client_id": _setting("GMAIL_OTP_CLIENT_ID"),
+        "client_secret": _setting("GMAIL_OTP_CLIENT_SECRET"),
+        "redirect_uri": _setting("GMAIL_OTP_REDIRECT_URI", DEFAULT_REDIRECT_URI),
+        "refresh_token": _setting("GMAIL_OTP_REFRESH_TOKEN"),
+        "sender_email": _setting("GMAIL_OTP_SENDER_EMAIL"),
     }
     if not all(config.values()):
         return None
@@ -40,9 +54,9 @@ def get_config() -> dict[str, str] | None:
 
 def authorization_url(state: str) -> str | None:
     """Build a one-time consent URL for the sender mailbox."""
-    client_id = os.getenv("GMAIL_OTP_CLIENT_ID", "").strip()
-    client_secret = os.getenv("GMAIL_OTP_CLIENT_SECRET", "").strip()
-    redirect_uri = os.getenv("GMAIL_OTP_REDIRECT_URI", DEFAULT_REDIRECT_URI).strip()
+    client_id = _setting("GMAIL_OTP_CLIENT_ID")
+    client_secret = _setting("GMAIL_OTP_CLIENT_SECRET")
+    redirect_uri = _setting("GMAIL_OTP_REDIRECT_URI", DEFAULT_REDIRECT_URI)
     if not (client_id and client_secret and state and redirect_uri):
         return None
     params = {
@@ -60,9 +74,9 @@ def authorization_url(state: str) -> str | None:
 
 def exchange_authorization_code(code: str) -> dict[str, str] | None:
     """Exchange the one-time consent code for tokens without logging them."""
-    client_id = os.getenv("GMAIL_OTP_CLIENT_ID", "").strip()
-    client_secret = os.getenv("GMAIL_OTP_CLIENT_SECRET", "").strip()
-    redirect_uri = os.getenv("GMAIL_OTP_REDIRECT_URI", DEFAULT_REDIRECT_URI).strip()
+    client_id = _setting("GMAIL_OTP_CLIENT_ID")
+    client_secret = _setting("GMAIL_OTP_CLIENT_SECRET")
+    redirect_uri = _setting("GMAIL_OTP_REDIRECT_URI", DEFAULT_REDIRECT_URI)
     if not all((client_id, client_secret, redirect_uri, code)):
         return None
     try:
