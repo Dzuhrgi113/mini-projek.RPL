@@ -23,10 +23,16 @@ import smtplib
 import sqlite3
 import time
 import logging
+import threading
 import urllib.parse
 from contextlib import closing
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+
+try:
+    import gmail_otp
+except ImportError:  # pragma: no cover - module is optional only in isolated installs
+    gmail_otp = None
 
 # Direktori penyimpanan data
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -37,6 +43,7 @@ RESET_LIMIT_DB = os.path.join(DATA_DIR, "auth_limits.db")
 log = logging.getLogger("auth_manager")
 RESET_LIMIT = 3
 RESET_WINDOW_SECONDS = 60 * 60
+_RESET_STATE_LOCK = threading.RLock()
 
 # Kebijakan pencegahan brute force (Tahap 3 dokumen alur login):
 MAX_LOGIN_ATTEMPTS = 5
@@ -368,30 +375,51 @@ def get_or_create_google_user(profile: dict) -> tuple[dict | None, str | None]:
 # Manajemen Token Pemulihan Kata Sandi
 # ---------------------------------------------------------------------------
 def create_password_reset_token(email: str, expiry_minutes: int = 30) -> str:
-    """Membuat token unik untuk pemulihan kata sandi dengan masa aktif tertentu."""
+    """Membuat kode OTP 6 digit untuk pemulihan kata sandi.
+
+    Nama fungsi dipertahankan agar kompatibel dengan kode lama, tetapi nilai
+    yang dikirim ke pengguna sekarang adalah kode verifikasi, bukan tautan.
+    Kode hanya disimpan dalam bentuk hash.
+    """
     _ensure_data_dir()
-    tokens = _load_json(TOKENS_FILE, default={})
-    token = secrets.token_urlsafe(32)
-    email_clean = email.strip().lower()
+    with _RESET_STATE_LOCK:
+        tokens = _load_json(TOKENS_FILE, default={})
+        token = f"{secrets.randbelow(1_000_000):06d}"
+        email_clean = email.strip().lower()
 
-    now = time.time()
-    expires_at = now + (expiry_minutes * 60)
+        now = time.time()
+        expires_at = now + (min(expiry_minutes, 10) * 60)
+        code_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
 
-    tokens[token] = {
-        "token": token,
-        "email": email_clean,
-        "created_at": datetime.datetime.now().isoformat(),
-        "expires_at": expires_at,
-        "used": False
-    }
-    if not _save_json(TOKENS_FILE, tokens):
-        raise OSError("Token pemulihan tidak dapat disimpan.")
-    return token
+        # Hapus kode lama milik email ini dan record yang sudah tidak dapat dipakai.
+        for existing_key, existing in list(tokens.items()):
+            if (existing.get("email") == email_clean
+                    or existing.get("used", False)
+                    or existing.get("expires_at", 0) < now):
+                tokens.pop(existing_key, None)
+
+        record_key = secrets.token_urlsafe(24)
+        tokens[record_key] = {
+            "code_hash": code_hash,
+            "email": email_clean,
+            "created_at": datetime.datetime.now().isoformat(),
+            "expires_at": expires_at,
+            "attempts": 0,
+            "used": False
+        }
+        if not _save_json(TOKENS_FILE, tokens):
+            raise OSError("Token pemulihan tidak dapat disimpan.")
+        return token
 
 
 def _delete_password_reset_token(token: str) -> None:
     tokens = _load_json(TOKENS_FILE, default={})
-    tokens.pop(token, None)
+    removed = tokens.pop(token, None)
+    if removed is None and token:
+        code_hash = hashlib.sha256(str(token).encode("utf-8")).hexdigest()
+        for record_key, record in list(tokens.items()):
+            if record.get("code_hash") == code_hash:
+                tokens.pop(record_key, None)
     _save_json(TOKENS_FILE, tokens)
 
 
@@ -438,6 +466,38 @@ def verify_reset_token(token: str) -> dict | None:
     return record
 
 
+def verify_password_reset_code(email: str, code: str) -> dict | None:
+    """Memverifikasi OTP pemulihan berdasarkan email dan kode 6 digit."""
+    email_clean = str(email or "").strip().lower()
+    code_clean = str(code or "").strip()
+    if not email_clean or len(code_clean) != 6 or not code_clean.isdigit():
+        return None
+    with _RESET_STATE_LOCK:
+        tokens = _load_json(TOKENS_FILE, default={})
+        active = [
+            (record_key, record) for record_key, record in tokens.items()
+            if record.get("email") == email_clean
+            and not record.get("used", False)
+            and time.time() <= record.get("expires_at", 0)
+        ]
+        if not active:
+            return None
+        record_key, record = active[-1]
+        if record.get("attempts", 0) >= 5:
+            return None
+        code_hash = hashlib.sha256(code_clean.encode("utf-8")).hexdigest()
+        matches = secrets.compare_digest(record.get("code_hash", ""), code_hash)
+        if not matches:
+            record["attempts"] = record.get("attempts", 0) + 1
+            if record["attempts"] >= 5:
+                record["used"] = True
+            tokens[record_key] = record
+            if not _save_json(TOKENS_FILE, tokens):
+                log.error("Could not persist failed password-reset attempt")
+            return None
+        return {**record, "record_key": record_key}
+
+
 def complete_password_reset(token: str, new_password: str) -> tuple[bool, str]:
     """Mengubah kata sandi pengguna menggunakan token pemulihan yang valid."""
     token_record = verify_reset_token(token)
@@ -477,6 +537,43 @@ def complete_password_reset(token: str, new_password: str) -> tuple[bool, str]:
         _save_json(TOKENS_FILE, tokens)
 
     return True, "Kata sandi Anda berhasil diperbarui! Silakan masuk dengan kata sandi baru Anda."
+
+
+def complete_password_reset_with_code(
+    email: str, code: str, new_password: str
+) -> tuple[bool, str]:
+    """Mengubah kata sandi menggunakan OTP yang valid dan sekali pakai."""
+    with _RESET_STATE_LOCK:
+        record = verify_password_reset_code(email, code)
+        if not record:
+            return False, "Kode verifikasi salah atau sudah kedaluwarsa. Silakan minta kode baru."
+        if len(new_password) < 6:
+            return False, "Kata sandi baru minimal harus terdiri dari 6 karakter."
+
+        email_clean = str(email).strip().lower()
+        users = _load_json(USERS_FILE, default={})
+        if email_clean not in users:
+            return False, "Akun dengan email ini tidak terdaftar."
+
+        # Konsumsi OTP sebelum menyentuh password. Jika penyimpanan password gagal,
+        # kode tidak dapat dipakai ulang; pengguna dapat meminta kode baru.
+        tokens = _load_json(TOKENS_FILE, default={})
+        record_key = record.get("record_key")
+        if record_key not in tokens or tokens[record_key].get("used", False):
+            return False, "Kode verifikasi salah atau sudah kedaluwarsa. Silakan minta kode baru."
+        tokens[record_key]["used"] = True
+        tokens[record_key]["used_at"] = datetime.datetime.now().isoformat()
+        if not _save_json(TOKENS_FILE, tokens):
+            return False, "Kode tidak dapat diverifikasi saat ini. Silakan coba lagi."
+
+        users[email_clean]["password_hash"] = hash_password(new_password)
+        users[email_clean]["updated_at"] = datetime.datetime.now().isoformat()
+        users[email_clean]["failed_login_attempts"] = 0
+        users[email_clean]["login_lock_until"] = 0
+        users[email_clean].pop("locked_at", None)
+        if not _save_json(USERS_FILE, users):
+            return False, "Kata sandi tidak dapat diperbarui. Minta kode baru lalu coba lagi."
+        return True, "Kata sandi Anda berhasil diperbarui! Silakan masuk dengan kata sandi baru Anda."
 
 
 # ---------------------------------------------------------------------------
@@ -594,9 +691,27 @@ def build_reset_email_html(user_name: str, to_email: str, reset_url: str) -> str
 """
 
 
-def send_password_reset_email(to_email: str, reset_url: str, user_name: str | None = None) -> dict:
+def build_reset_code_email_html(user_name: str, to_email: str, reset_code: str) -> str:
+    """Membuat email OTP tanpa tautan pemulihan."""
+    safe_name = html.escape(str(user_name), quote=True)
+    safe_email = html.escape(str(to_email), quote=True)
+    safe_code = html.escape(str(reset_code), quote=True)
+    return f"""<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="font-family:Arial,sans-serif;background:#f8fafc;padding:24px;color:#1e293b">
+  <div style="max-width:560px;margin:auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:32px;text-align:center">
+    <h2 style="color:#0369a1">Kode Pemulihan Kata Sandi</h2>
+    <p style="text-align:left">Halo <b>{safe_name}</b>,</p>
+    <p style="text-align:left">Gunakan kode berikut untuk mengatur ulang kata sandi akun <b>{safe_email}</b>:</p>
+    <div style="font-size:34px;letter-spacing:10px;font-weight:700;color:#1d4ed8;background:#eff6ff;padding:18px;border-radius:12px;margin:24px 0">{safe_code}</div>
+    <p style="text-align:left;color:#475569">Kode berlaku selama <b>10 menit</b> dan hanya dapat digunakan sekali. Jika Anda tidak meminta reset password, abaikan email ini.</p>
+  </div>
+</body></html>"""
+
+
+def _send_password_reset_email_legacy(to_email: str, reset_code: str, user_name: str | None = None) -> dict:
     """
-    Mengirim email pemulihan kata sandi via SMTP.
+    Implementasi lama, tidak dipakai. Pengiriman aktif menggunakan OTP di bawah.
     Mendukung konfigurasi Gmail SMTP (port 587 STARTTLS atau port 465 SSL)
     serta server SMTP standar lainnya yang dikonfigurasi pada .env.
     """
@@ -683,6 +798,18 @@ Tim Sistem Cerdas Deteksi Jantung
 
 
 
+def send_password_reset_email(to_email: str, reset_code: str, user_name: str | None = None) -> dict:
+    """Mengirim OTP hanya melalui Gmail API dengan client OTP khusus."""
+    if not user_name:
+        clean_email = to_email.split("@")[0].replace(".", " ").title()
+        user = get_user_by_email(to_email)
+        user_name = user.get("name", clean_email) if user else clean_email
+
+    if not gmail_otp:
+        return {"success": False, "status": "GMAIL_OTP_MODULE_UNAVAILABLE"}
+    return gmail_otp.send_reset_code(to_email, reset_code, user_name)
+
+
 def validate_smtp_config() -> dict:
     """
     Validate SMTP configuration from environment variables.
@@ -755,129 +882,18 @@ def validate_smtp_config() -> dict:
     }
 
 def request_password_reset(email: str) -> dict:
-    """
-    Request password reset with detailed status feedback.
-    
-    Args:
-        email: User email address
-    
-    Returns:
-        dict: {
-            "status": str,           # SUCCESS | SMTP_NOT_CONFIGURED | SMTP_ERROR | RATE_LIMITED | REQUEST_ACCEPTED
-            "message": str,          # User-friendly message in Indonesian
-            "email_sent": bool,      # True if email was actually sent
-            "show_default": bool     # True for anti-enumeration message
-        }
-    """
-    # 1. Sanitize input
-    email_clean = email.strip().lower()
-    
-    # 2. Default response for anti-enumeration
-    default_response = {
-        "status": "REQUEST_ACCEPTED",
-        "message": "📧 Jika alamat email tersebut terdaftar, instruksi pemulihan akan dikirim. Silakan cek inbox atau folder spam Anda.",
-        "email_sent": False,
-        "show_default": True
-    }
-    
-    # 3. Check rate limit
-    try:
-        allowed = _allow_password_reset_request(email_clean)
-    except sqlite3.Error:
-        log.exception("Rate-limit database unavailable")
-        return default_response
-    
-    if not allowed:
-        return {
-            "status": "RATE_LIMITED",
-            "message": "⏳ Anda telah melakukan terlalu banyak permintaan reset dalam waktu singkat. Silakan tunggu 1 jam sebelum mencoba lagi.",
-            "email_sent": False,
-            "show_default": False
-        }
-    
-    # 4. Check if user exists
-    user = get_user_by_email(email_clean)
-    if not user:
-        # Don't reveal user doesn't exist
-        log.info(f"Reset requested for non-existent email: {email_clean}")
-        return default_response
-    
-    # 5. Check SMTP configuration first
-    smtp_config = validate_smtp_config()
-    # send_password_reset_email performs this same validation immediately
-    # before delivery. Do not expose its result to the requester here.
-    if False and not smtp_config["configured"]:
-        log.warning(f"SMTP not configured for password reset: {smtp_config['error']}")
-        return {
-            "status": "SMTP_NOT_CONFIGURED",
-            "message": "⚠️ Layanan email belum dikonfigurasi oleh administrator. Silakan hubungi administrator untuk mengaktifkan fitur reset password via email.",
-            "email_sent": False,
-            "show_default": False
-        }
-    
-    # 6. Create token
-    try:
-        token = create_password_reset_token(email_clean)
-    except OSError:
-        log.exception("Failed to create reset token")
-        return default_response
-    
-    # 7. Build reset URL
-    base_url = get_app_base_url()
-    reset_url = f"{base_url}/?reset_token={token}&email={urllib.parse.quote(email_clean)}"
-    
-    # 8. Send email
-    email_result = send_password_reset_email(
-        to_email=email_clean,
-        reset_url=reset_url,
-        user_name=user.get("name")
-    )
-    
-    # 9. Handle email result
-    if email_result.get("success"):
-        log.info(f"Password reset email sent successfully to {email_clean}")
-        return {"status": "REQUEST_ACCEPTED"}
-        return {
-            "status": "SUCCESS",
-            "message": "✅ Email pemulihan berhasil dikirim! Silakan cek inbox atau folder spam Anda. Link reset valid selama 30 menit.",
-            "email_sent": True,
-            "show_default": False
-        }
-    else:
-        # Delete token if email failed
-        _delete_password_reset_token(token)
-        
-        status = email_result.get("status", "SMTP_ERROR")
-        log.error(f"Failed to send reset email to {email_clean}: {status}")
-        
-        if status == "SMTP_AUTH_ERROR":
-            return {
-                "status": "SMTP_ERROR",
-                "message": "❌ Terjadi kesalahan autentikasi email. Silakan hubungi administrator.",
-                "email_sent": False,
-                "show_default": False
-            }
-        else:
-            return {
-                "status": "SMTP_ERROR",
-                "message": "❌ Terjadi kesalahan saat mengirim email. Silakan coba lagi dalam beberapa menit atau hubungi administrator.",
-                "email_sent": False,
-                "show_default": False
-            }
-
-
-def request_password_reset(email: str) -> dict:
     """Request a reset without revealing account or delivery state.
 
     The response never contains a reset token, a reset URL, SMTP details, or
     account-existence information. Those details remain in server logs only.
     """
-    public_response = {"status": "REQUEST_ACCEPTED"}
+    public_response = {"status": "REQUEST_ACCEPTED", "delivery_status": "NOT_SENT"}
     email_clean = str(email or "").strip().lower()
     if not email_clean:
         return public_response
     try:
         if not _allow_password_reset_request(email_clean):
+            public_response["delivery_status"] = "RATE_LIMITED"
             return public_response
     except sqlite3.Error:
         log.exception("Password-reset rate limiter unavailable")
@@ -893,20 +909,22 @@ def request_password_reset(email: str) -> dict:
         log.exception("Unable to persist password-reset token")
         return public_response
 
-    reset_url = (
-        f"{get_app_base_url()}/?reset_token={token}"
-        f"&email={urllib.parse.quote(email_clean)}"
-    )
     try:
-        delivered = bool(send_password_reset_email(
+        mail_result = send_password_reset_email(
             to_email=email_clean,
-            reset_url=reset_url,
+            reset_code=token,
             user_name=user.get("name"),
-        ).get("success"))
+        )
+        delivered = bool(mail_result.get("success"))
+        public_response["delivery_reason"] = str(mail_result.get("status", "UNKNOWN"))
     except Exception:
         log.exception("Password-reset mail dispatch failed")
         delivered = False
+        public_response["delivery_reason"] = "UNEXPECTED_ERROR"
     if not delivered:
         _delete_password_reset_token(token)
         log.warning("Password-reset email was not delivered")
+        public_response["delivery_status"] = "FAILED"
+    else:
+        public_response["delivery_status"] = "SENT"
     return public_response

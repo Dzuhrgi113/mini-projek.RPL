@@ -66,30 +66,31 @@ _WEBHOOK_RATE = {}
 
 def _cfg() -> tuple[str, str, str]:
     """Baca konfigurasi gateway terbaru dari environment setiap saat."""
-    provider = os.getenv("WHATSAPP_PROVIDER", "").strip().lower()
+    provider = (os.getenv("WHATSAPP_PROVIDER", "").strip().lower()
+                or ("fonnte" if os.getenv("FONNTE_TOKEN", "").strip() else ""))
     api_url = os.getenv("WHATSAPP_API_URL", "").strip()
-    api_token = os.getenv("WHATSAPP_API_KEY", "").strip()
+    api_token = (os.getenv("FONNTE_TOKEN", "").strip()
+                 or os.getenv("WHATSAPP_API_KEY", "").strip())
     return provider, api_url, api_token
 
 
-def normalize_number(no: str) -> str:
-    """Normalisasi nomor Indonesia menjadi format internasional (62...).
+def normalize_wa_number(no: str) -> str:
+    """Normalize Indonesian WhatsApp numbers to the canonical ``628...`` form."""
+    digits = re.sub(r"[^0-9]", "", str(no or ""))
+    if digits.startswith("00"):
+        digits = digits[2:]
+    if digits.startswith("08"):
+        return "62" + digits[1:]
+    if digits.startswith("8"):
+        return "62" + digits
+    if digits.startswith("0"):
+        return "62" + digits[1:]
+    return digits
 
-    Mendukung angka baru dari pasien yang belum pernah terdaftar sebelumnya:
-    '08...' | '8...' | '+62...' | '62...' | '628...' semuanya menghasilkan
-    format internasional yang sama tanpa requiring daftar kontak tertentu.
-    """
-    s = re.sub(r"[^0-9]", "", no or "")
-    if s.startswith("00"):# format internasional langsung, mis. 0062812...
-        s = s[2:]
-    elif s.startswith("08"):
-        s = "62" + s[1:]
-    elif s.startswith("8"):
-        s = "62" + s
-    elif s.startswith("0"):
-        s = "62" + s[1:]
-    # '62...' / '628...' sudah internasional — biarkan apa adanya
-    return s
+
+def normalize_number(no: str) -> str:
+    """Backward-compatible alias for :func:`normalize_wa_number`."""
+    return normalize_wa_number(no)
 
 
 def is_valid_number(no: str) -> bool:

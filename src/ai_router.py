@@ -21,15 +21,17 @@ Catatan: hanya jalur text-generation yang dirouting. Embeddings ChromaDB dan
 ekstraksi dokumen multimodal (gambar/PDF lab) tetap memakai Gemini, karena
 ketiga model pada allowlist gateway adalah model teks murni.
 """
+import json
 import logging
 import os
 import re
 from typing import Any, Mapping
 
 try:
+    from . import ai_safety, validators
+except ImportError:  # pragma: no cover - direct script imports
     import ai_safety
-except ImportError:  # pragma: no cover
-    ai_safety = None
+    import validators
 
 try:
     import httpx
@@ -56,6 +58,47 @@ ROLES = (ROLE_MAIN, ROLE_RAG, ROLE_ANALYST)
 _EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b")
 _PHONE_RE = re.compile(r"(?<!\w)(?:\+?62|0)\d[\d\s().-]{7,15}\d(?!\w)")
 _NIK_RE = re.compile(r"(?<!\d)\d{16}(?!\d)")
+
+CLINICAL_FIELDS = (
+    "age", "sex", "cp", "trestbps", "chol", "fbs", "thalach",
+    "exang", "restecg", "slope", "oldpeak", "ca", "thal",
+)
+_NUMERIC_FIELDS = {"age", "trestbps", "chol", "thalach", "oldpeak", "ca"}
+_BOOLEAN_FIELDS = {"fbs", "exang"}
+_ENUM_VALUES = {
+    "sex": {"male", "female"},
+    "cp": {"0", "1", "2", "3", "typical angina", "atypical angina",
+           "non-anginal pain", "asymptomatic"},
+    "restecg": {"normal", "st-t wave abnormality", "left ventricular hypertrophy"},
+    "slope": {"upsloping", "flat", "downsloping"},
+    "thal": {"normal", "reversable defect", "reversible defect", "fixed defect"},
+}
+for _field, _values in validators.ENUM_FIELDS.items():
+    _ENUM_VALUES.setdefault(_field, set()).update(
+        str(value).lower() for value in _values
+    )
+
+
+def _clinical_payload(clinical_values: Mapping[str, Any]) -> dict[str, Any]:
+    """Allowlist dan validasi field klinis agar metadata pasien tidak ikut terkirim."""
+    allowed: dict[str, Any] = {}
+    for key in CLINICAL_FIELDS:
+        value = clinical_values.get(key)
+        if key in _NUMERIC_FIELDS:
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                continue
+            if number == number and abs(number) != float("inf"):
+                allowed[key] = int(number) if number.is_integer() else number
+        elif key in _BOOLEAN_FIELDS:
+            if isinstance(value, bool):
+                allowed[key] = value
+            elif str(value).strip().lower() in {"0", "1", "true", "false", "yes", "no"}:
+                allowed[key] = str(value).strip().lower() in {"1", "true", "yes"}
+        elif str(value).strip().lower() in _ENUM_VALUES[key]:
+            allowed[key] = str(value).strip().lower()
+    return allowed
 
 
 def _cfg() -> dict:
@@ -154,17 +197,26 @@ def chat(prompt: str, role: str = ROLE_MAIN, system: str | None = None,
     return None
 
 
+def _gemini_generate(prompt: str, *, temperature: float = 0.2,
+                     max_tokens: int = 500) -> str | None:
+    """Fallback Gemini tanpa menduplikasi konfigurasi kredensial RAG."""
+    try:
+        from .rag_engine import generate_text
+    except ImportError:  # pragma: no cover - direct script imports
+        from rag_engine import generate_text
+    return generate_text(prompt, temperature=temperature, max_tokens=max_tokens)
+
+
 def analyze_lab(data_lab: dict, persentase: float) -> str | None:
     """Tugas latar belakang model support_2: cerna angka lab pasien menjadi
     ringkasan klinis padat yang dipakai model utama sebagai konteks tambahan."""
-    import json
     prompt = (
         "Analisis data lab jantung pasien berikut. Hasilkan maksimal 3 bullet "
         "singkat berbahasa Indonesia yang menandai indikator tidak normal, "
         "interpretnya secara klinis, dan risiko kardiovaskular yang relevan. "
         "DILARANG menyebut atau meresepkan obat. Tanpa pembuka/penutup.\n\n"
-        f"DATA: {json.dumps(data_lab, ensure_ascii=False, default=str)}\n"
-        f"PROBABILITAS RISIKO ML: {persentase:.1f}%"
+        f"DATA: {json.dumps(_clinical_payload(data_lab), ensure_ascii=False)}\n"
+        f"SKOR SKRINING AWAL MODEL: {persentase:.1f}% (bukan probabilitas klinis)"
     )
     return chat(prompt, role=ROLE_ANALYST, temperature=0.2, max_tokens=320)
 
@@ -177,7 +229,7 @@ def review_guardrails(narasi: str) -> str | None:
         "boleh menyebut nama obat atau meresepkan; (2) tidak boleh memberikan "
         "diagnosis medis pasti. Balas HANYA dengan 'PASS' bila kedua aturan "
         "dipenuhi, atau 'REVISI' diikuti satu kalimat saran perbaikan singkat "
-        "berbahasa Indonesia.\n\nTEKS:\n" + (narasi or "")[:3000]
+        "berbahasa Indonesia.\n\nTEKS:\n" + _anonymize_text(narasi)[:3000]
     )
     return chat(prompt, role=ROLE_RAG, temperature=0.0, max_tokens=200)
 
@@ -191,7 +243,65 @@ def patient_safe_text(candidate: str | None) -> str | None:
     """
     if not candidate or ai_safety is None:
         return None
-    return candidate.strip() if ai_safety.is_safe_patient_text(candidate) else None
+    if not ai_safety.is_safe_patient_text(candidate):
+        return None
+    return _anonymize_text(candidate).strip()
+
+
+def patient_safe_lifestyle_text(candidate: str | None) -> str | None:
+    """Final gate for patient-facing lifestyle text.
+
+    In addition to the deterministic medication/diagnosis checks, require a
+    non-truncated educational disclaimer before text can reach the UI.
+    """
+    safe = patient_safe_text(candidate)
+    return safe if safe and _complete_lifestyle_text(safe) else None
+
+
+def _lifestyle_prompt(clinical_values: Mapping[str, Any], risk_percent: float,
+                     retrieved_context: str) -> str:
+    allowed = _clinical_payload(clinical_values)
+    try:
+        risk = f"{float(risk_percent):.1f}%"
+    except (TypeError, ValueError):
+        risk = "tidak tersedia"
+    context = _anonymize_text(str(retrieved_context or ""))[:5000]
+    return (
+        "Buat edukasi gaya hidup jantung dalam Bahasa Indonesia berdasarkan data "
+        f"skrining anonim berikut: {json.dumps(allowed, ensure_ascii=False)}. "
+        f"Skor skrining awal model: {risk}. Konteks pengetahuan: {context}\n"
+        "Aturan mutlak: jangan menyebut, menganjurkan, atau mengubah obat/dosis; "
+        "jangan memberi diagnosis pasti; tekankan kapan mencari pertolongan darurat; "
+        "akhiri dengan bahwa ini edukasi, bukan diagnosis."
+    )
+
+
+def _complete_lifestyle_text(text: str | None) -> bool:
+    """Tolak respons terpotong yang tidak memuat penutup edukasi."""
+    if not text or len(text.strip()) < 80:
+        return False
+    return bool(re.search(
+        r"bukan.{0,50}(?:diagnosis|pengganti\s+dokter)",
+        text, re.IGNORECASE | re.DOTALL,
+    ))
+
+
+def generate_lifestyle_recommendation(
+    clinical_values: Mapping[str, Any],
+    risk_percent: float,
+    retrieved_context: str = "",
+) -> str | None:
+    """Coba router lalu Gemini; setiap kandidat melewati guardrail lokal."""
+    prompt = _lifestyle_prompt(clinical_values, risk_percent, retrieved_context)
+    safe = patient_safe_text(
+        chat(prompt, role=ROLE_RAG, temperature=0.2, max_tokens=4000)
+    )
+    if safe and _complete_lifestyle_text(safe):
+        return safe
+    safe = patient_safe_text(
+        _gemini_generate(prompt, temperature=0.2, max_tokens=4000)
+    )
+    return safe if safe and _complete_lifestyle_text(safe) else None
 
 
 def safe_lifestyle_recommendation(
@@ -201,29 +311,18 @@ def safe_lifestyle_recommendation(
 ) -> str:
     """Generate a de-identified recommendation or return a safe local fallback.
 
-    Only clinical fields are supplied to the model. Names, email addresses,
-    phone numbers, record IDs, and upload metadata never enter this prompt.
+    Only validated clinical fields are supplied to either provider. Names, email
+    addresses, phone numbers, record IDs, and upload metadata never enter this
+    prompt, and every provider response passes the same deterministic guardrail.
     """
     fallback = (
         ai_safety.safe_static_recommendation() if ai_safety else
         "Konsultasikan hasil skrining ini dengan tenaga kesehatan. "
         "Ini adalah edukasi, bukan diagnosis medis."
     )
-    allowed = {
-        key: clinical_values.get(key)
-        for key in ("age", "sex", "cp", "trestbps", "chol", "fbs", "thalach",
-                    "exang", "restecg", "slope", "oldpeak", "ca", "thal")
-        if key in clinical_values
-    }
-    prompt = (
-        "Buat edukasi gaya hidup jantung dalam Bahasa Indonesia berdasarkan data "
-        f"skrining anonim berikut: {allowed}. Skor skrining awal model: "
-        f"{risk_percent:.1f}%. Konteks pengetahuan: {retrieved_context[:5000]}\n"
-        "Aturan mutlak: jangan menyebut, menganjurkan, atau mengubah obat/dosis; "
-        "jangan memberi diagnosis pasti; tekankan kapan mencari pertolongan darurat; "
-        "akhiri dengan bahwa ini edukasi, bukan diagnosis."
-    )
-    return patient_safe_text(chat(prompt, role=ROLE_RAG, temperature=0.2, max_tokens=500)) or fallback
+    return generate_lifestyle_recommendation(
+        clinical_values, risk_percent, retrieved_context
+    ) or fallback
 
 
 def _anonymize_text(text: str, *known_names: str) -> str:
@@ -296,8 +395,10 @@ def jawab_konsultasi_wa(pesan: str, profil: dict | None = None,
         f"Pesan pasien: {_anonymize_text(pesan, nama, (profil or {}).get('nama'))}\n\n"
         "Balas pesan itu sekarang, patuhi semua aturan di atas."
     )
-    return chat(prompt, role=ROLE_MAIN, system=SYSTEM_WA_ASESOR,
-                temperature=0.6, max_tokens=400)
+    return patient_safe_text(chat(
+        prompt, role=ROLE_MAIN, system=SYSTEM_WA_ASESOR,
+        temperature=0.6, max_tokens=400,
+    ))
 
 
 def rencana_pola_hidup(permintaan: str, profil: dict | None = None,
@@ -318,8 +419,10 @@ def rencana_pola_hidup(permintaan: str, profil: dict | None = None,
         "tanpa markdown, total maksimal 500 karakter. Tetap patuhi aturan tanpa "
         "nama obat dan tanpa diagnosis."
     )
-    return chat(prompt, role=ROLE_MAIN, system=SYSTEM_WA_ASESOR,
-                temperature=0.5, max_tokens=500)
+    return patient_safe_text(chat(
+        prompt, role=ROLE_MAIN, system=SYSTEM_WA_ASESOR,
+        temperature=0.5, max_tokens=500,
+    ))
 
 
 def isi_pengingat_harian(rencana: str, profil: dict | None = None,
@@ -339,8 +442,10 @@ def isi_pengingat_harian(rencana: str, profil: dict | None = None,
         "darah pasien, tanpa nama obat, tanpa markdown, maksimal 300 karakter. "
         "Jangan gunakan kalimat template yang sama dengan hari sebelumnya."
     )
-    return chat(prompt, role=ROLE_MAIN, system=SYSTEM_WA_ASESOR,
-                temperature=0.9, max_tokens=300)
+    return patient_safe_text(chat(
+        prompt, role=ROLE_MAIN, system=SYSTEM_WA_ASESOR,
+        temperature=0.9, max_tokens=300,
+    ))
 
 
 def diagnose() -> dict:

@@ -74,6 +74,16 @@ CREATE TABLE IF NOT EXISTS pengingat_log (
     lease_until  REAL,
     PRIMARY KEY (no_wa, tanggal, jenis)
 );
+CREATE TABLE IF NOT EXISTS wa_chat_logs (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     TEXT NOT NULL,
+    no_wa       TEXT NOT NULL,
+    direction   TEXT NOT NULL,
+    message     TEXT NOT NULL,
+    status      TEXT DEFAULT 'received',
+    inboxid     TEXT DEFAULT '',
+    created_at  TEXT NOT NULL
+);
 """
 
 
@@ -101,6 +111,11 @@ def init_db() -> None:
     """Buat seluruh tabel bila belum ada. Aman dipanggil berulang kali."""
     with _conn() as conn:
         conn.executescript(_SCHEMA_PEMERIKSAAN + _SCHEMA_WA)
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_wa_chat_logs_inbox_inbound "
+            "ON wa_chat_logs(inboxid, direction) "
+            "WHERE inboxid != '' AND direction = 'inbound'"
+        )
         kolom = {r[1] for r in conn.execute("PRAGMA table_info(pola_hidup)")}
         if "hari" not in kolom:
             cur =             conn.execute(
@@ -136,6 +151,7 @@ def save_pemeriksaan(rec: dict) -> bool:
         "consent_at": None, "consent_version": None, "wa_consent_at": None,
     }
     data = {**defaults, **rec}
+    data["no_wa"] = _wa_key(data.get("no_wa"))
     if not data.get("user_id"):
         log.warning("Menolak menyimpan pemeriksaan tanpa identitas pemilik.")
         return False
@@ -319,6 +335,100 @@ def log_wa_inbox(pengirim: str, nama: str, pesan: str, inboxid: str = "") -> int
             return cur.lastrowid
     except Exception:
         return None
+
+
+def save_wa_chat_log(user_id: str, no_wa: str, direction: str,
+                     message: str, status: str = "received",
+                     inboxid: str = "") -> int | None:
+    """Simpan satu pesan chat WhatsApp milik akun pasien tertentu."""
+    if not user_id or not no_wa or not message:
+        return None
+    try:
+        with _conn() as conn:
+            cur = conn.execute(
+                "INSERT INTO wa_chat_logs "
+                "(user_id,no_wa,direction,message,status,inboxid,created_at) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (user_id, _wa_key(no_wa), direction, message, status, inboxid, _now()),
+            )
+            conn.commit()
+            return cur.lastrowid
+    except Exception:
+        log.exception("Gagal menyimpan log chat WhatsApp")
+        return None
+
+
+def has_wa_chat_inbound(inboxid: str) -> bool:
+    """True bila Fonnte sudah mengirim inboxid yang sama sebelumnya."""
+    if not inboxid:
+        return False
+    try:
+        with _conn() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM wa_chat_logs WHERE inboxid=? AND direction='inbound' LIMIT 1",
+                (inboxid,),
+            ).fetchone()
+        return row is not None
+    except Exception:
+        log.exception("Gagal memeriksa duplikasi chat WhatsApp")
+        return False
+
+
+def load_wa_chat_logs(user_id: str, no_wa: str = "", limit: int = 100) -> list[dict]:
+    """Ambil chat pasien aktif; user_id selalu menjadi batas tenant utama.
+
+    Penyaringan nomor dilakukan setelah kanonisasi agar log lama berformat
+    ``08...`` atau ``+628...`` tetap cocok dengan akun pasien.
+    """
+    if not user_id:
+        return []
+    try:
+        target = _wa_key(no_wa) if no_wa else ""
+        batas = max(1, min(int(limit), 500))
+        with _conn() as conn:
+            rows = conn.execute(
+                "SELECT * FROM wa_chat_logs WHERE user_id=? ORDER BY id DESC",
+                (user_id,),
+            ).fetchall()
+        out = []
+        for row in rows:
+            if target and _wa_key(row["no_wa"]) != target:
+                continue
+            out.append(dict(row))
+            if len(out) >= batas:
+                break
+        return out
+    except Exception:
+        log.exception("Gagal memuat log chat WhatsApp")
+        return []
+
+
+def owner_id_by_wa(no_wa: str) -> str | None:
+    """Find the account owner for a normalized WhatsApp number."""
+    target = _wa_key(no_wa)
+    if not target:
+        return None
+    try:
+        with _conn() as conn:
+            exact = conn.execute(
+                "SELECT user_id FROM pemeriksaan "
+                "WHERE no_wa=? AND user_id IS NOT NULL AND user_id!='' "
+                "ORDER BY tanggal DESC LIMIT 1",
+                (target,),
+            ).fetchone()
+            if exact:
+                return str(exact["user_id"])
+            rows = conn.execute(
+                "SELECT user_id, no_wa FROM pemeriksaan "
+                "WHERE user_id IS NOT NULL AND user_id!='' AND no_wa!='' "
+                "ORDER BY tanggal DESC"
+            ).fetchall()
+        for row in rows:
+            if _wa_key(row["no_wa"]) == target:
+                return str(row["user_id"])
+    except Exception:
+        log.exception("Gagal mencari pemilik nomor WhatsApp")
+    return None
 
 
 def ambil_wa_inbox(limit: int = 50, hanya_baru: bool = False) -> list[dict]:
@@ -539,17 +649,30 @@ def catat_pengingat(no_wa: str, tanggal: str, jenis: str, sukses: bool) -> bool:
         return False
 
 
-def profil_pasien_wa(no_wa: str, jumlah_riwayat: int = 3) -> dict | None:
-    """Rangkum data klinis pasien berdasar nomor pengirim WhatsApp, dipakai AI
-    sebagai konteks jawaban. Pencocokan toleran terhadap format nomor."""
+def profil_pasien_wa(no_wa: str, jumlah_riwayat: int = 3,
+                     user_id: str | None = None) -> dict | None:
+    """Summarize the latest screening data for a WhatsApp patient.
+
+    When ``user_id`` is supplied, the clinical context is restricted to that
+    account so duplicate phone numbers cannot leak another patient's record.
+    """
     target = _digits(no_wa)
     if not target:
         return None
+    # Never fall back to an unscoped clinical query. Legacy callers may omit
+    # user_id, so resolve the owner from the canonical phone mapping first.
+    if not user_id:
+        user_id = owner_id_by_wa(no_wa)
+    if not user_id:
+        return None
     try:
+        sql = "SELECT * FROM pemeriksaan WHERE no_wa!=''"
+        params: list = []
+        sql += " AND user_id=?"
+        params.append(user_id)
+        sql += " ORDER BY tanggal DESC"
         with _conn() as conn:
-            rows = conn.execute(
-                "SELECT * FROM pemeriksaan WHERE no_wa!='' ORDER BY tanggal DESC LIMIT 200"
-            ).fetchall()
+            rows = conn.execute(sql, params).fetchall()
     except Exception:
         return None
     cocok = [dict(r) for r in rows if _digits(r["no_wa"]) == target]

@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import sys
+import textwrap
 
 import joblib
 import numpy as np
@@ -46,6 +47,7 @@ except Exception:
     log.exception("Inisialisasi autentikasi gagal.")
     _auth_init_error = True
     auth_manager = None
+
 
 # Persistensi SQLite (riwayat pemeriksaan) + notifikasi WhatsApp gateway
 try:
@@ -100,7 +102,7 @@ st.set_page_config(
     page_title="Sistem Cerdas Prediksi Risiko Penyakit Jantung",
     page_icon="❤️",
     layout="wide",
-    initial_sidebar_state="auto",
+    initial_sidebar_state="expanded",
     menu_items={"About": "Sistem Cerdas Prediksi & Rekomendasi Risiko Penyakit Jantung — Predictive AI × Generative AI."},
 )
 
@@ -184,7 +186,7 @@ CUSTOM_CSS = f"""
 #MainMenu {{visibility: hidden;}}
 footer {{visibility: hidden;}}
 [data-testid="stToolbar"] {{visibility: hidden;}}
-[data-testid="stHeader"] {{background: transparent; height: 0; padding: 0;}}
+[data-testid="stHeader"] {{background: transparent !important; min-height: 2.75rem !important; height: 2.75rem !important; padding: 0 !important;}}
 
 /* ===== App shell: sidebar navy desktop / hamburger pada mobile ===== */
 [data-testid="stSidebar"], section[data-testid="stSidebar"] {{
@@ -272,7 +274,7 @@ button, a, input, select, label, [role="button"], [role="tab"] {{
 }}
 /* Isyaratkan layer GPU untuk elemen yang sering bertransisi (halus, tanpa reflow) */
 .hds-vital-card, .hds-summary-item, .stat-indicator-card,
-.rekom-item, .hds-panel-card, .sch-card, .riwayat-stat-card {{
+.rekom-item, .hds-panel-card, .riwayat-stat-card {{
   will-change: transform;
   backface-visibility: hidden;
 }}
@@ -2066,9 +2068,6 @@ table.riwayat-table {{
   /* Navbar boleh wrap dua baris pada layar sempit */
   .navbar-box {{ flex-wrap: wrap !important; }}
 
-  /* Kartu Penjadwalan: hero menumpuk, kartu lebih lega */
-  .sch-hero {{ flex-direction: column !important; align-items: flex-start !important; padding: 16px 16px !important; }}
-  .sch-card {{ padding: 4px 14px 14px !important; }}
 
   /* Tabel riwayat: gulir sentuh yang mulus */
   .riwayat-table-wrap {{ -webkit-overflow-scrolling: touch !important; }}
@@ -2078,53 +2077,455 @@ table.riwayat-table {{
 }}
 
 
-/* TYPOGRAPHY - Dark text on white background */
-body, html, [class*="css"], p, span, div {{
-  color: #212529 !important;
-  line-height: 1.6 !important;
+/* Login form: batasi styling pada komponen autentikasi saja.
+   Jangan menargetkan semua div/kolom Streamlit karena akan merusak layout. */
+[data-testid="stForm"] {{
+  background: #ffffff !important;
+  border: 1px solid rgba(226,232,240,.9) !important;
+  border-top: 0 !important;
+  border-radius: 0 0 28px 28px !important;
+  box-shadow: 0 20px 50px -12px rgba(12,49,80,.12), 0 4px 16px rgba(0,0,0,.03) !important;
+  padding: 0 32px 28px !important;
 }}
+[data-testid="stForm"] [data-testid="stTextInput"] {{ margin-bottom: 7px !important; }}
+[data-testid="stForm"] [data-testid="stFormSubmitButton"] {{ margin-top: 8px !important; }}
 
-h1, h2, h3, h4, h5, h6 {{
-  color: #212529 !important;
-  font-weight: 700 !important;
+@media (max-width: 860px) {{
+  .block-container {{ padding: 1.25rem 1rem 2rem !important; }}
+  [data-testid="stForm"] {{ padding: 0 20px 22px !important; }}
+  .modern-white-card {{ border-radius: 22px 22px 0 0 !important; padding: 26px 20px 20px !important; }}
 }}
+</style>
+"""
 
-.stMarkdown {{
-  color: #212529 !important;
-}}
+# Satu stylesheet akhir mengatur tema, layout, dan komponen. Blok override lama
+# yang memaksa semua teks hitam/tebal dan membuat tombol primer transparan
+# sudah dihapus agar cascade memiliki satu sumber kebenaran.
+CUSTOM_CSS += """
+<style>
+:root {
+  --ui-ink:#0F172A;
+  --ui-muted:#475569;
+  --ui-border:#E2E8F0;
+  --ui-primary:#0A7295;
+  --ui-primary-dark:#075B78;
+  --ui-surface:#FFFFFF;
+  --ui-canvas:#F4F8FC;
+}
 
-/* CARD STYLING - Clean white cards */
-.element-container {{
-  background: #FFFFFF !important;
-  border: 1px solid #E0E0E0 !important;
-  border-radius: 12px !important;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08) !important;
-  padding: 24px !important;
-  margin-bottom: 16px !important;
-}}
+/* Shell dan tipografi: jangan memaksa warna/berat pada setiap elemen. */
+html, body, .stApp { font-family:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif !important; }
+.stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+[data-testid="stMainBlockContainer"],
+.block-container { background:var(--ui-canvas) !important; color:var(--ui-ink) !important; }
+[data-testid="stMain"] { color:var(--ui-ink) !important; }
+[data-testid="stMain"] p,
+[data-testid="stMain"] label,
+[data-testid="stMain"] h1,
+[data-testid="stMain"] h2,
+[data-testid="stMain"] h3,
+[data-testid="stMain"] h4 { color:inherit; font-weight:inherit; }
+[data-testid="stWidgetLabel"] p,
+.stTextInput label p,
+.stNumberInput label p { color:#344054 !important; font-weight:600 !important; white-space:normal !important; }
+[data-testid="stWidgetLabel"] { min-width:0 !important; }
 
-div[data-testid="column"] {{
-  background: #FFFFFF !important;
-  border: 1px solid #E0E0E0 !important;
-  border-radius: 12px !important;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08) !important;
-  padding: 20px !important;
-}}
+/* Kolom tidak boleh memaksa track melebihi container. */
+div[data-testid="stHorizontalBlock"] { max-width:100% !important; }
+div[data-testid="stHorizontalBlock"] > div[data-testid="column"],
+div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] {
+  min-width:0 !important;
+  max-width:100% !important;
+}
 
-.block-container {{
-  background: #F8F9FA !important;
-  padding: 2rem !important;
-}}
+/* Kartu native dan heading yang aman untuk wrap. */
+[data-testid="stVerticalBlockBorderWrapper"] {
+  background:var(--ui-surface) !important;
+  border:1px solid var(--ui-border) !important;
+  border-radius:18px !important;
+  box-shadow:0 4px 16px rgba(15,23,42,.06) !important;
+  padding:20px 22px !important;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:hover { transform:none !important; }
+.card-header, .card-header-plain, .field-label-top, .row-label { color:#0C3150 !important; }
+.card-header {
+  white-space:normal !important;
+  overflow-wrap:anywhere;
+  line-height:1.35 !important;
+}
+.row-label {
+  height:auto !important;
+  min-height:38px !important;
+  white-space:normal !important;
+  overflow-wrap:anywhere;
+  line-height:1.3 !important;
+}
+.unit-badge { background:#F1F5F9 !important; border-color:#CBD5E1 !important; color:#475569 !important; }
+
+/* Tombol primer tetap jelas, termasuk saat disabled. */
+button[kind="primary"],
+button[data-testid="baseButton-primary"],
+div[data-testid="stButton"] > button[kind="primary"],
+div[data-testid="stFormSubmitButton"] > button[kind="primary"] {
+  background:linear-gradient(135deg,var(--ui-primary-dark),var(--ui-primary)) !important;
+  color:#FFFFFF !important;
+  border:1px solid var(--ui-primary) !important;
+  border-radius:12px !important;
+  font-weight:700 !important;
+  box-shadow:0 4px 14px rgba(10,114,149,.20) !important;
+}
+button[kind="primary"] p,
+button[kind="primary"] span,
+button[data-testid="baseButton-primary"] p,
+button[data-testid="baseButton-primary"] span { color:#FFFFFF !important; }
+button[kind="primary"]:hover,
+button[data-testid="baseButton-primary"]:hover,
+div[data-testid="stButton"] > button[kind="primary"]:hover,
+div[data-testid="stFormSubmitButton"] > button[kind="primary"]:hover { background:linear-gradient(135deg,#064B63,#0A7295) !important; }
+button[kind="secondary"],
+button[data-testid="baseButton-secondary"] {
+  background:#FFFFFF !important;
+  color:#344054 !important;
+  border:1px solid #CBD5E1 !important;
+  box-shadow:none !important;
+}
+button[kind="secondary"] p,
+button[kind="secondary"] span { color:#344054 !important; }
+button:disabled { opacity:.52 !important; cursor:not-allowed !important; transform:none !important; }
+
+/* Sidebar terang yang konsisten; tombol aktif hanya satu. */
+[data-testid="stSidebar"],
+[data-testid="stSidebar"] > div:first-child { background:#E0F2FE !important; border-right:1px solid #BAE6FD !important; }
+[data-testid="stSidebar"] .sidebar-brand strong,
+[data-testid="stSidebar"] .sidebar-user strong { color:#0F172A !important; }
+[data-testid="stSidebar"] .sidebar-brand span { color:#0369A1 !important; }
+[data-testid="stSidebar"] .sidebar-section { color:#0284C7 !important; }
+[data-testid="stSidebar"] .sidebar-user { background:rgba(255,255,255,.68) !important; border-color:#BAE6FD !important; }
+[data-testid="stSidebar"] .sidebar-user span { color:#475569 !important; }
+[data-testid="stSidebar"] .stButton > button {
+  min-height:42px !important;
+  margin:4px 0 !important;
+  padding:9px 12px !important;
+  border:1px solid #93C5FD !important;
+  border-radius:10px !important;
+  background:#FFFFFF !important;
+  color:#0F172A !important;
+  box-shadow:none !important;
+  justify-content:flex-start !important;
+}
+[data-testid="stSidebar"] .stButton > button p,
+[data-testid="stSidebar"] .stButton > button span { color:#0F172A !important; }
+[data-testid="stSidebar"] .stButton > button:hover { background:#BAE6FD !important; border-color:#38BDF8 !important; }
+[data-testid="stSidebar"] .stButton > button[kind="primary"] { background:#0284C7 !important; border-color:#0284C7 !important; }
+[data-testid="stSidebar"] .stButton > button[kind="primary"] p,
+[data-testid="stSidebar"] .stButton > button[kind="primary"] span { color:#FFFFFF !important; }
+[data-testid="stSidebar"] .sidebar-user + button,
+[data-testid="stSidebar"] .sidebar-user + div button { background:#FEE2E2 !important; border-color:#FCA5A5 !important; color:#B91C1C !important; }
+[data-testid="stSidebar"] .sidebar-user + button p,
+[data-testid="stSidebar"] .sidebar-user + div button p,
+[data-testid="stSidebar"] .sidebar-user + button span,
+[data-testid="stSidebar"] .sidebar-user + div button span { color:#B91C1C !important; }
+
+/* Header harus tetap berada di atas sidebar dan tombol collapse tetap dapat diklik. */
+[data-testid="stHeader"], header[data-testid="stHeader"] {
+  height:2.75rem !important;
+  min-height:2.75rem !important;
+  padding:0 !important;
+  background:transparent !important;
+  z-index:1000 !important;
+}
+[data-testid="collapsedControl"],
+[data-testid="stExpandSidebarButton"],
+[data-testid="stSidebarCollapseButton"] { visibility:visible !important; display:flex !important; opacity:1 !important; pointer-events:auto !important; }
+
+/* Grid klinis: track nol-minimum agar label panjang tidak memperlebar kartu. */
+.hds-section-title { flex-wrap:wrap !important; min-width:0 !important; overflow-wrap:anywhere; }
+.hds-badge-soft { flex-shrink:0 !important; }
+.hds-summary-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)) !important; }
+.hds-vital-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr)) !important; }
+.hds-summary-item, .hds-vital-card, .riwayat-stat-card { min-width:0 !important; }
+.hds-summary-item > div:last-child, .hds-meta-row > div:last-child, .rekom-text-box { min-width:0 !important; }
+.hds-summary-label, .hds-summary-val, .hds-vital-label, .hds-vital-value, .hds-vital-status { overflow-wrap:anywhere; }
+.hds-tag { text-align:center; line-height:1.35; overflow-wrap:anywhere; }
+
+/* Riwayat dan tabel: scroll berada di dalam kartu, bukan halaman. */
+.riwayat-title { margin:4px 0 6px !important; line-height:1.3 !important; }
+.riwayat-sub { margin-bottom:18px !important; line-height:1.5 !important; }
+.riwayat-table-wrap { max-width:100% !important; }
+table.riwayat-table { min-width:720px !important; }
+.pagination-bar { flex-wrap:wrap !important; }
+[data-testid="stMetricLabel"] p,
+[data-testid="stMetricValue"] { white-space:normal !important; overflow-wrap:anywhere; }
+[data-testid="stFileUploader"],
+[data-testid="stFileUploader"] * { min-width:0 !important; max-width:100% !important; }
+[data-testid="stFileUploader"] span {
+  white-space:normal !important;
+  overflow:visible !important;
+  overflow-wrap:anywhere;
+  text-overflow:clip !important;
+}
+
+/* Layout utama menumpuk sebelum kolom form bersarang menjadi terlalu sempit. */
+@media (max-width:1100px) {
+  .block-container { padding:1rem 1rem 2rem !important; }
+  .st-key-dashboard-layout [data-testid="stHorizontalBlock"],
+  .st-key-output-layout [data-testid="stHorizontalBlock"] {
+    flex-direction:column !important;
+    gap:16px !important;
+  }
+  .st-key-dashboard-layout [data-testid="stHorizontalBlock"] > div[data-testid="column"],
+  .st-key-dashboard-layout [data-testid="stHorizontalBlock"] > div[data-testid="stColumn"],
+  .st-key-output-layout [data-testid="stHorizontalBlock"] > div[data-testid="column"],
+  .st-key-output-layout [data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] {
+    width:100% !important;
+    min-width:0 !important;
+    max-width:100% !important;
+    height:auto !important;
+    flex:1 1 auto !important;
+    padding:0 !important;
+    overflow:visible !important;
+  }
+  .hds-summary-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  .hds-vital-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+}
+
+@media (max-width:760px) {
+  .block-container { padding:.75rem .75rem 1.5rem !important; }
+  [data-testid="stForm"] { padding:0 18px 20px !important; }
+  .card-header { font-size:.94rem !important; margin-bottom:10px !important; }
+  .row-label { font-size:.80rem !important; }
+  .hds-panel-card, .hds-profile-card, .hds-summary-card { border-radius:18px !important; }
+  .hds-section-title { font-size:.96rem !important; }
+  .hds-badge-soft { margin-left:0 !important; }
+  .disclaimer-banner { align-items:flex-start !important; padding:12px 14px !important; }
+}
+
+@media (max-width:480px) {
+  .block-container { padding:.6rem .6rem 1.25rem !important; }
+  [data-testid="stVerticalBlockBorderWrapper"] { padding:16px 14px !important; border-radius:14px !important; }
+  .hds-summary-grid { gap:8px !important; }
+  .hds-summary-item { padding:10px !important; gap:8px !important; }
+  .hds-summary-ico { width:34px !important; height:34px !important; }
+  .hds-vital-grid { grid-template-columns:1fr !important; }
+  .hds-ring-svg { width:168px !important; max-width:84% !important; }
+  .riwayat-table-wrap { -webkit-overflow-scrolling:touch !important; }
+}
+
+/* Final contrast pass for the patient input dashboard. */
+:root { --ui-canvas:#F8FAFC; --ui-ink:#0F172A; --ui-border:#E2E8F0; }
+.stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+[data-testid="stMainBlockContainer"],
+.block-container { background-color:#F8FAFC !important; color:#0F172A !important; }
+
+[data-testid="stVerticalBlockBorderWrapper"] {
+  background:#FFFFFF !important;
+  border:1px solid #E2E8F0 !important;
+  border-radius:12px !important;
+  box-shadow:0 2px 8px rgba(15,23,42,.05) !important;
+}
+
+/* Native input surfaces and their inner values must stay white and dark. */
+input,
+textarea,
+select,
+div[data-testid="stTextInput"] input,
+div[data-testid="stNumberInput"] input,
+.stTextInput input,
+.stNumberInput input,
+.stSelectbox div[data-baseweb="select"],
+.stSelectbox div[data-baseweb="select"] > div {
+  background-color:#FFFFFF !important;
+  color:#0F172A !important;
+  border-color:#CBD5E1 !important;
+  border-radius:8px !important;
+  opacity:1 !important;
+}
+input, textarea, select,
+div[data-testid="stTextInput"] input,
+div[data-testid="stNumberInput"] input {
+  border:1px solid #CBD5E1 !important;
+  -webkit-text-fill-color:#0F172A !important;
+  caret-color:#0F172A !important;
+}
+input::placeholder, textarea::placeholder,
+div[data-testid="stTextInput"] input::placeholder,
+div[data-testid="stNumberInput"] input::placeholder {
+  color:#64748B !important;
+  -webkit-text-fill-color:#64748B !important;
+  opacity:1 !important;
+}
+.stSelectbox div[data-baseweb="select"] span,
+.stSelectbox div[data-baseweb="select"] input { color:#0F172A !important; }
+div[data-testid="stTextInput"] input:focus,
+div[data-testid="stNumberInput"] input:focus,
+.stSelectbox div[data-baseweb="select"]:focus-within {
+  border-color:#0284C7 !important;
+  box-shadow:0 0 0 3px rgba(2,132,199,.14) !important;
+}
+
+/* Number steppers have a visible, quiet control surface. */
+div[data-testid="stNumberInput"] button,
+.stNumberInput button,
+button[data-testid="stNumberInputStepDown"],
+button[data-testid="stNumberInputStepUp"] {
+  background:#F1F5F9 !important;
+  color:#0F172A !important;
+  border:1px solid #CBD5E1 !important;
+  border-radius:7px !important;
+  min-width:32px !important;
+}
+div[data-testid="stNumberInput"] button svg,
+.stNumberInput button svg,
+button[data-testid="stNumberInputStepDown"] svg,
+button[data-testid="stNumberInputStepUp"] svg { color:#0F172A !important; fill:#0F172A !important; }
+div[data-testid="stNumberInput"] button:hover,
+.stNumberInput button:hover { background:#E2E8F0 !important; color:#0F172A !important; }
+
+/* Labels and radio choices remain readable in every state. */
+[data-testid="stWidgetLabel"] p,
+[data-testid="stWidgetLabel"] label,
+[data-testid="stWidgetLabel"] {
+  color:#1E293B !important;
+  font-weight:600 !important;
+}
+.st-key-patient_sex div[role="radiogroup"] { display:flex !important; flex-direction:row !important; gap:8px !important; }
+.st-key-patient_sex div[role="radiogroup"] label {
+  flex:1 1 0 !important;
+  justify-content:center !important;
+  border:1px solid #CBD5E1 !important;
+  border-radius:8px !important;
+  background:#FFFFFF !important;
+  box-shadow:none !important;
+}
+.st-key-patient_sex div[role="radiogroup"] label p { color:#334155 !important; font-weight:600 !important; }
+.st-key-patient_sex div[role="radiogroup"] label:has(input:checked) {
+  background:#E0F2FE !important;
+  border-color:#0284C7 !important;
+}
+.st-key-patient_sex div[role="radiogroup"] label:has(input:checked) p { color:#075985 !important; }
+
+/* Heart-rate values need strong contrast on the white metric cards. */
+[data-testid="stMetric"] {
+  background:#FFFFFF !important;
+  border:1px solid #E2E8F0 !important;
+  border-radius:12px !important;
+  box-shadow:0 2px 8px rgba(15,23,42,.05) !important;
+}
+[data-testid="stMetricLabel"],
+[data-testid="stMetricLabel"] p { color:#475569 !important; font-weight:600 !important; }
+[data-testid="stMetricValue"],
+[data-testid="stMetricValue"] div,
+[data-testid="stMetricValue"] span {
+  color:#0F172A !important;
+  -webkit-text-fill-color:#0F172A !important;
+  font-size:1.8rem !important;
+  font-weight:700 !important;
+  opacity:1 !important;
+}
+
+/* Sidebar navigation: distinct inactive, hover, focus, and active states. */
+[data-testid="stSidebar"] [data-testid="stButton"] > button {
+  min-height:48px !important;
+  margin:5px 0 !important;
+  padding:10px 14px !important;
+  border:1px solid #94A3B8 !important;
+  border-radius:10px !important;
+  background:#FFFFFF !important;
+  color:#0F172A !important;
+  font-size:.96rem !important;
+  font-weight:650 !important;
+  box-shadow:0 1px 2px rgba(15,23,42,.06) !important;
+  opacity:1 !important;
+}
+[data-testid="stSidebar"] [data-testid="stButton"] > button p,
+[data-testid="stSidebar"] [data-testid="stButton"] > button span,
+[data-testid="stSidebar"] [data-testid="stButton"] > button svg {
+  color:#0F172A !important;
+  fill:#0F172A !important;
+  opacity:1 !important;
+}
+[data-testid="stSidebar"] [data-testid="stButton"] > button:hover {
+  background:#EFF6FF !important;
+  border-color:#0284C7 !important;
+  box-shadow:0 2px 6px rgba(2,132,199,.12) !important;
+}
+[data-testid="stSidebar"] [data-testid="stButton"] > button:focus-visible {
+  outline:3px solid rgba(2,132,199,.32) !important;
+  outline-offset:2px !important;
+}
+[data-testid="stSidebar"] [data-testid="stButton"] > button[kind="primary"] {
+  background:#0284C7 !important;
+  border-color:#0369A1 !important;
+  color:#FFFFFF !important;
+  box-shadow:0 3px 9px rgba(2,132,199,.22) !important;
+}
+[data-testid="stSidebar"] [data-testid="stButton"] > button[kind="primary"] p,
+[data-testid="stSidebar"] [data-testid="stButton"] > button[kind="primary"] span,
+[data-testid="stSidebar"] [data-testid="stButton"] > button[kind="primary"] svg {
+  color:#FFFFFF !important;
+  fill:#FFFFFF !important;
+}
+
+/* Sidebar expand/collapse control in the top-left header. */
+header[data-testid="stHeader"] button[data-testid="stSidebarCollapseButton"],
+header[data-testid="stHeader"] button[data-testid="stExpandSidebarButton"],
+header[data-testid="stHeader"] [data-testid="stSidebarCollapseButton"],
+header[data-testid="stHeader"] [data-testid="stExpandSidebarButton"],
+header[data-testid="stHeader"] [data-testid="collapsedControl"] button,
+header[data-testid="stHeader"] [data-testid="stSidebarCollapsedControl"] button {
+  width:40px !important;
+  height:40px !important;
+  min-width:40px !important;
+  min-height:40px !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  background:#E0F2FE !important;
+  border:1px solid #7DD3FC !important;
+  border-radius:10px !important;
+  color:#0F172A !important;
+  opacity:1 !important;
+  box-shadow:0 1px 3px rgba(15,23,42,.12) !important;
+}
+header[data-testid="stHeader"] button[data-testid="stSidebarCollapseButton"] svg,
+header[data-testid="stHeader"] button[data-testid="stExpandSidebarButton"] svg,
+header[data-testid="stHeader"] [data-testid="stSidebarCollapseButton"] svg,
+header[data-testid="stHeader"] [data-testid="stExpandSidebarButton"] svg,
+header[data-testid="stHeader"] [data-testid="collapsedControl"] svg,
+header[data-testid="stHeader"] [data-testid="stSidebarCollapsedControl"] svg {
+  color:#0F172A !important;
+  fill:#0F172A !important;
+  stroke:#0F172A !important;
+  opacity:1 !important;
+}
+header[data-testid="stHeader"] button[data-testid="stSidebarCollapseButton"]:hover,
+header[data-testid="stHeader"] button[data-testid="stExpandSidebarButton"]:hover,
+header[data-testid="stHeader"] [data-testid="collapsedControl"] button:hover,
+header[data-testid="stHeader"] [data-testid="stSidebarCollapsedControl"] button:hover {
+  background:#BAE6FD !important;
+  border-color:#0284C7 !important;
+}
+header[data-testid="stHeader"] button[data-testid="stSidebarCollapseButton"]:focus-visible,
+header[data-testid="stHeader"] button[data-testid="stExpandSidebarButton"]:focus-visible,
+header[data-testid="stHeader"] [data-testid="collapsedControl"] button:focus-visible,
+header[data-testid="stHeader"] [data-testid="stSidebarCollapsedControl"] button:focus-visible {
+  outline:3px solid rgba(2,132,199,.35) !important;
+  outline-offset:2px !important;
+}
 </style>
 """
 
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 # ===========================================================================
-# SIDEBAR NAVIGATION - Clean White Theme
+# SIDEBAR NAVIGATION - legacy block removed; navigation is defined below
 # ===========================================================================
 
-with st.sidebar:
+if False:
     st.markdown('<h1 style="font-size:1.5rem; font-weight:800; color:#ffffff; margin-bottom:24px;">📋 Menu Navigasi</h1>', unsafe_allow_html=True)
     
     # Initialize session state for page navigation
@@ -2179,18 +2580,12 @@ def exchange_code_for_profile(code: str) -> dict | None:
         async def _exchange():
             token_resp = await oauth_client.get_access_token(code, REDIRECT_URI)
             access_token = token_resp["access_token"]
-            
-            # Ambil data profil dari standard Google userinfo endpoint
             async with httpx.AsyncClient() as client:
                 res = await client.get(
                     "https://www.googleapis.com/oauth2/v2/userinfo",
                     headers={"Authorization": f"Bearer {access_token}"}
                 )
-                if res.status_code == 200:
-                    return res.json()
-                else:
-                    st.error(f"Google Userinfo API Error ({res.status_code}): {res.text}")
-                    return None
+                return res.json() if res.status_code == 200 else None
         return asyncio.run(_exchange())
     except Exception as e:
         st.error(f"Gagal verifikasi akun Google: {e}")
@@ -2210,6 +2605,7 @@ if auth_code and "user" not in st.session_state:
     with st.spinner("Memverifikasi login dengan Akun Google..."):
         user_profile = exchange_code_for_profile(auth_code)
         if user_profile:
+            st.session_state["logged_in"] = True
             st.session_state["user"] = {
                 "id": user_profile.get("id", ""),
                 "email": user_profile.get("email", ""),
@@ -2219,7 +2615,8 @@ if auth_code and "user" not in st.session_state:
             st.query_params.clear()
             st.rerun()
 
-# Cek Tautan Pemulihan Kata Sandi (?reset_token=...)
+# Pemulihan kata sandi kini menggunakan kode OTP dari email.
+# Blok reset_token lama tetap dibiarkan untuk kompatibilitas tautan lama.
 reset_token_param = st.query_params.get("reset_token")
 if reset_token_param:
     token_record = auth_manager.verify_reset_token(reset_token_param) if auth_manager else None
@@ -2295,6 +2692,7 @@ if reset_token_param:
 # Penanganan Layar Login (Jika belum terautentikasi)
 # ---------------------------------------------------------------------------
 if "user" not in st.session_state:
+    st.session_state.setdefault("logged_in", False)
     login_url = generate_google_auth_url() if HAS_GOOGLE_AUTH else "#"
 
     # Helper untuk memuat aset base64
@@ -2316,7 +2714,6 @@ if "user" not in st.session_state:
       background: linear-gradient(135deg, #e4f3fd 0%, #edf7ff 45%, #dff2fe 100%) !important;
       background-attachment: fixed !important;
     }
-    [data-testid="stSidebar"] { display: none !important; }
     header[data-testid="stHeader"] { background: transparent !important; }
     .block-container {
       max-width: 1160px !important;
@@ -2482,11 +2879,17 @@ div[data-testid="column"] {{
     # Inisialisasi status mode autentikasi (login / register)
     if "auth_mode" not in st.session_state:
         st.session_state["auth_mode"] = "login"
+    st.session_state.setdefault("reset_step", 1)
 
     # Layout Split 2 Kolom (Kiri: Ilustrasi & Tipografi, Kanan: Formulir Kartu Putih)
-    col_hero, col_spacer, col_card = st.columns([1.15, 0.08, 1.0])
+    if st.session_state["auth_mode"] == "reset":
+        col_hero, col_center, col_right = st.columns([1.0, 1.2, 1.0])
+        col_card = col_center
+    else:
+        col_hero, col_spacer, col_card = st.columns([1.15, 0.08, 1.0])
 
     with col_hero:
+      if st.session_state["auth_mode"] != "reset":
         # Ilustrasi Vektor Jantung AI Modern
         if illus_b64:
             illus_markup = f'<img src="data:image/png;base64,{illus_b64}" alt="AI Heart Illustration" style="max-width:400px;width:100%;height:auto;border-radius:24px;filter:drop-shadow(0 12px 28px rgba(10,114,149,0.12));margin-bottom:18px;display:block;" />'
@@ -2517,6 +2920,89 @@ div[data-testid="column"] {{
         """, unsafe_allow_html=True)
 
     with col_card:
+      if st.session_state["auth_mode"] == "reset":
+        step = st.session_state.get("reset_step", 1)
+        st.markdown("""
+        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:20px; padding:28px 26px 24px; box-shadow:0 14px 38px rgba(15,23,42,.08);">
+          <div style="text-align:center; color:#0a7295; font-size:.78rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase;">Pemulihan akun</div>
+          <div style="text-align:center; color:#0c3150; font-size:1.55rem; font-weight:800; margin-top:7px;">Atur Ulang Kata Sandi</div>
+          <div style="text-align:center; color:#64748b; font-size:.9rem; margin-top:5px;">Pulihkan akses akun Anda dengan aman.</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+        if step == 1:
+            st.markdown("#### Langkah 1 dari 2 · Email terdaftar")
+            with st.form("form_reset_email_step", clear_on_submit=False):
+                reset_email = st.text_input("Email Terdaftar", placeholder="nama@email.com", key="reset_email_input_modern")
+                send_reset = st.form_submit_button("Kirim Kode Verifikasi", type="primary", width="stretch")
+            if send_reset:
+                if not reset_email.strip() or "@" not in reset_email:
+                    st.error("Harap masukkan format email yang valid.")
+                elif not auth_manager:
+                    st.error("Modul autentikasi tidak tersedia.")
+                else:
+                    clean_reset_email = reset_email.strip().lower()
+                    with st.spinner("Membuat dan mengirim kode verifikasi..."):
+                        reset_result = auth_manager.request_password_reset(clean_reset_email)
+                    delivery_status = reset_result.get("delivery_status", "NOT_SENT")
+                    st.session_state["reset_delivery_status"] = delivery_status
+                    st.session_state["reset_delivery_reason"] = reset_result.get("delivery_reason", "")
+                    if delivery_status == "SENT":
+                        st.session_state["reset_email_pending"] = clean_reset_email
+                        st.session_state["reset_step"] = 2
+                        st.rerun()
+                    elif delivery_status == "RATE_LIMITED":
+                        st.warning("Batas permintaan kode tercapai (maksimal 3 kali per jam untuk satu alamat). Tunggu hingga satu jam sebelum meminta kode lagi.")
+                    elif delivery_status == "FAILED":
+                        reason = st.session_state["reset_delivery_reason"]
+                        if reason == "GMAIL_OTP_AUTH_FAILED":
+                            st.error("Google menolak refresh token Gmail OTP. Jalankan ulang setup izin Gmail OTP.")
+                        elif reason == "GMAIL_OTP_SEND_FAILED":
+                            st.error("Gmail API menolak email OTP. Periksa konfigurasi dan log server.")
+                        elif reason == "GMAIL_OTP_NOT_CONFIGURED":
+                            st.error("Konfigurasi Gmail OTP belum lengkap. Periksa pengaturan email pengirim.")
+                        else:
+                            st.error("Layanan email gagal mengirim kode. Silakan coba lagi nanti.")
+                    else:
+                        st.info("Jika email terdaftar dan layanan tersedia, kode verifikasi akan dikirim. Periksa inbox dan folder spam.")
+            if st.button("Kembali ke Login", key="btn_reset_back_login", width="stretch"):
+                st.session_state["auth_mode"] = "login"
+                st.session_state["reset_step"] = 1
+                st.rerun()
+        else:
+            st.markdown("#### Langkah 2 dari 2 · Verifikasi kode")
+            st.success(f"Kode verifikasi telah dikirim ke {st.session_state.get('reset_email_pending', 'email terdaftar')}. Periksa inbox dan folder spam.")
+            with st.form("form_reset_password_step", clear_on_submit=False):
+                reset_code_input = st.text_input("Kode Verifikasi 6 Digit", max_chars=6, key="reset_code_input", placeholder="Contoh: 123456")
+                reset_new_pass = st.text_input("Kata Sandi Baru", type="password", key="reset_new_pass_input", placeholder="Minimal 6 karakter")
+                reset_confirm_pass = st.text_input("Konfirmasi Kata Sandi Baru", type="password", key="reset_confirm_pass_input")
+                verify_reset = st.form_submit_button("Verifikasi Kode & Simpan Password", type="primary", width="stretch")
+            if verify_reset:
+                if not reset_code_input or not reset_code_input.isdigit() or len(reset_code_input) != 6:
+                    st.error("Masukkan kode verifikasi 6 digit yang dikirim ke email.")
+                elif len(reset_new_pass) < 6:
+                    st.error("Kata sandi baru minimal harus 6 karakter.")
+                elif reset_new_pass != reset_confirm_pass:
+                    st.error("Konfirmasi kata sandi tidak cocok.")
+                elif auth_manager:
+                    success, message = auth_manager.complete_password_reset_with_code(
+                        st.session_state.get("reset_email_pending", ""), reset_code_input, reset_new_pass
+                    )
+                    if success:
+                        st.session_state["reset_success_msg"] = message
+                        st.session_state.pop("reset_email_pending", None)
+                        st.session_state.pop("reset_delivery_status", None)
+                        st.session_state.pop("reset_delivery_reason", None)
+                        st.session_state["reset_step"] = 1
+                        st.session_state["auth_mode"] = "login"
+                        st.rerun()
+                    else:
+                        st.error(message)
+            if st.button("Ubah Email / Kirim Ulang Kode", key="btn_reset_change_email", width="stretch"):
+                st.session_state["reset_email_pending"] = ""
+                st.session_state["reset_step"] = 1
+                st.rerun()
+      elif st.session_state["auth_mode"] == "login":
         # Header Logo Medis di Dalam Kartu
         if icon_b64:
             icon_markup = f'<img src="data:image/png;base64,{icon_b64}" alt="Heart AI Logo" style="height:36px;width:auto;" />'
@@ -2529,6 +3015,12 @@ div[data-testid="column"] {{
 
         # Tampilan 1: Mode Masuk (Login)
         if st.session_state["auth_mode"] == "login":
+            reset_success_msg = st.session_state.pop("reset_success_msg", None)
+            if reset_success_msg:
+                st.success(reset_success_msg)
+            register_success_msg = st.session_state.pop("register_success_msg", None)
+            if register_success_msg:
+                st.success(register_success_msg)
             st.markdown(f"""
             <div class="fade-in-up modern-white-card">
               <div style="display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:16px;">
@@ -2554,11 +3046,7 @@ div[data-testid="column"] {{
                 with c_chk:
                     remember_me = st.checkbox("Ingat Saya", value=True)
                 with c_fgt:
-                    st.markdown("""
-                    <div style="text-align:right; padding-top:6px;">
-                      <a href="#bantuan-lupa-sandi" style="color:#0a7295; font-size:0.84rem; font-weight:600; text-decoration:none;">Lupa Kata Sandi?</a>
-                    </div>
-                    """, unsafe_allow_html=True)
+                    st.markdown("<div style='padding-top:6px;'></div>", unsafe_allow_html=True)
 
                 btn_submit_login = st.form_submit_button("Masuk", type="primary", width="stretch")
 
@@ -2584,6 +3072,7 @@ div[data-testid="column"] {{
                                 )
                         else:
                             # [ BUAT SESI ] Hanya data profil yang disimpan, bukan kata sandi
+                            st.session_state["logged_in"] = True
                             st.session_state["user"] = {
                                 "id": user_obj.get("id", ""),
                                 "email": user_obj.get("email", login_email.strip().lower()),
@@ -2595,6 +3084,11 @@ div[data-testid="column"] {{
                             st.rerun()
                     else:
                         st.error("Modul autentikasi tidak tersedia. Mohon hubungi administrator.")
+
+            if st.button("Lupa Kata Sandi?", key="btn_open_reset", width="stretch"):
+                st.session_state["auth_mode"] = "reset"
+                st.session_state["reset_step"] = 1
+                st.rerun()
 
             # Pembatas "atau"
             st.markdown("""
@@ -2630,27 +3124,16 @@ div[data-testid="column"] {{
                     st.session_state["auth_mode"] = "register"
                     st.rerun()
 
-            # Akses Cepat Demo & Tamu untuk Evaluasi Cepat
+            # Akses cepat demo untuk evaluasi internal
             st.markdown("<div style='margin-top:12px;'></div>", unsafe_allow_html=True)
-            c_d1, c_d2 = st.columns(2)
-            with c_d1:
-                if st.button("⚡ Pasien Demo", key="btn_quick_demo", width="stretch"):
-                    st.session_state["user"] = {
-                        "id": "demo-12345",
-                        "email": "pasien.jantung@gmail.com",
-                        "name": "Budi Santoso",
-                        "picture": "https://api.dicebear.com/7.x/avataaars/svg?seed=Budi"
-                    }
-                    st.rerun()
-            with c_d2:
-                if st.button("👁️ Mode Tamu", key="btn_quick_guest", width="stretch"):
-                    st.session_state["user"] = {
-                        "id": "guest",
-                        "email": "tamu@klinik.id",
-                        "name": "Tamu",
-                        "picture": ""
-                    }
-                    st.rerun()
+            if st.button("⚡ Pasien Demo", key="btn_quick_demo", width="stretch"):
+                st.session_state["user"] = {
+                    "id": "demo-12345",
+                    "email": "pasien.jantung@gmail.com",
+                    "name": "Budi Santoso",
+                    "picture": "https://api.dicebear.com/7.x/avataaars/svg?seed=Budi"
+                }
+                st.rerun()
 
         # Tampilan 2: Mode Pendaftaran (Register)
         elif st.session_state["auth_mode"] == "register":
@@ -2700,23 +3183,15 @@ div[data-testid="column"] {{
                             if err_msg:
                                 st.error(err_msg)
                             else:
-                                st.session_state["user"] = {
-                                    "id": user_obj["id"],
-                                    "email": user_obj["email"],
-                                    "name": user_obj["name"],
-                                    "picture": user_obj["picture"]
-                                }
-                                st.success(f"Akun berhasil dibuat! Selamat datang, {reg_name}!")
+                                st.session_state.pop("user", None)
+                                st.session_state["logged_in"] = False
+                                st.session_state["auth_mode"] = "login"
+                                st.session_state["register_success_msg"] = (
+                                    "Akun berhasil dibuat. Silakan masuk menggunakan email dan kata sandi yang Anda daftarkan."
+                                )
                                 st.rerun()
                         else:
-                            st.session_state["user"] = {
-                                "id": f"reg-{abs(hash(reg_email)) % 100000}",
-                                "email": reg_email.strip(),
-                                "name": reg_name.strip(),
-                                "picture": f"https://api.dicebear.com/7.x/avataaars/svg?seed={reg_name.strip()}"
-                            }
-                            st.success(f"Akun berhasil dibuat! Selamat datang, {reg_name}!")
-                            st.rerun()
+                            st.error("Modul autentikasi tidak tersedia. Mohon hubungi administrator.")
 
             c_b1, c_b2 = st.columns([1.1, 1.0])
             with c_b1:
@@ -2726,40 +3201,14 @@ div[data-testid="column"] {{
                     st.session_state["auth_mode"] = "login"
                     st.rerun()
 
-        # Fitur Pemulihan Akun (Lupa Kata Sandi)
-        st.markdown("<div id='bantuan-lupa-sandi'></div>", unsafe_allow_html=True)
-        with st.expander("🔑 Lupa Kata Sandi? Pulihkan Akun", expanded=("last_reset_res" in st.session_state)):
-            st.markdown("<small style='color: #64748b;'>Masukkan alamat email terdaftar untuk menerima tautan pemulihan kata sandi (aktif 30 menit).</small>", unsafe_allow_html=True)
-            reset_email = st.text_input("Email Terdaftar", placeholder="nama@email.com", key="reset_email_input_modern")
-            if st.button("Kirim Tautan Pemulihan", key="btn_send_reset_modern", width="stretch"):
-                if reset_email.strip() and "@" in reset_email:
-                    clean_reset_email = reset_email.strip().lower()
-                    with st.spinner("Memproses pembuatan tautan pemulihan..."):
-                        if auth_manager:
-                            auth_manager.request_password_reset(clean_reset_email)
-                            st.session_state["last_reset_res"] = True
-                        else:
-                            st.error("Modul autentikasi tidak tersedia.")
-                else:
-                    st.error("Harap masukkan format email yang valid.")
-
-            if st.session_state.get("last_reset_res"):
-                st.info(
-                    "Jika alamat email tersebut terdaftar dan layanan email tersedia, "
-                    "instruksi pemulihan akan dikirim. Periksa inbox atau spam, atau "
-                    "coba lagi nanti. Demi keamanan, token pemulihan tidak ditampilkan."
-                )
-                if st.button("Tutup Notifikasi", key="btn_close_reset_mod", width="stretch"):
-                    st.session_state.pop("last_reset_res", None)
-                    st.rerun()
-
         # Kebijakan Privasi & Syarat Ketentuan Layanan
-        with st.expander("📜 Kebijakan Privasi & Syarat Ketentuan Layanan"):
+        if st.session_state["auth_mode"] != "reset":
+          with st.expander("📜 Kebijakan Privasi & Syarat Ketentuan Layanan"):
             st.markdown("""
             **Kebijakan Privasi Data Medis:**
             - Dengan persetujuan Anda, data pemeriksaan dapat disimpan di basis data lokal untuk riwayat akun.
             - Jika fitur AI digunakan, data klinis dan/atau dokumen yang Anda kirimkan diproses oleh penyedia AI eksternal (Gemini atau router yang dikonfigurasi). Jangan unggah dokumen yang belum Anda tinjau atau yang memuat identitas pribadi yang tidak diperlukan.
-            - Hasil WhatsApp hanya dikirim jika Anda memberi persetujuan terpisah. Data layanan ini bukan rekam medis rumah sakit; penghapusan dan retensi perlu dikelola oleh operator sistem.
+            - Hasil WhatsApp hanya dikirim jika Anda memberi persetujuan terpisah. Data layanan ini bukan rekam medis rumah sakit; penghapusan dan retensi dikelola untuk akun pasien Anda.
             
             **Syarat & Ketentuan Layanan:**
             - Aplikasi **Sistem Cerdas Deteksi Jantung** berfungsi sebagai instrumen skrining dini dan media edukasi kesehatan kardiovaskular.
@@ -2772,25 +3221,30 @@ div[data-testid="column"] {{
 # ---------------------------------------------------------------------------
 # Loader artefak & Model
 # ---------------------------------------------------------------------------
-@st.cache_resource
-def load_model():
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "models", "best_model.pkl")
-    if not os.path.exists(path):
+ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
+MODEL_PATH = os.path.join(ROOT_DIR, "models", "best_model.pkl")
+METRICS_PATH = os.path.join(ROOT_DIR, "models", "metrics.json")
+IMPORTANCE_PATH = os.path.join(ROOT_DIR, "models", "feature_importance.json")
+
+
+def _artifact_mtime(path: str) -> float:
+    return os.path.getmtime(path) if os.path.exists(path) else 0.0
+
+
+@st.cache_resource(max_entries=2)
+def load_model(model_mtime: float):
+    if not os.path.exists(MODEL_PATH):
         return None
-    return joblib.load(path)
+    return joblib.load(MODEL_PATH)
 
 
-@st.cache_data
-def load_meta():
+@st.cache_data(max_entries=2)
+def load_meta(metrics_mtime: float, importance_mtime: float):
     metrics, importance = {}, {}
-    root = os.path.dirname(os.path.abspath(__file__))
-    for relative, d in (("models/metrics.json", metrics),
-                        ("models/feature_importance.json", importance)):
-        path = os.path.join(root, relative)
+    for path, target in ((METRICS_PATH, metrics), (IMPORTANCE_PATH, importance)):
         if os.path.exists(path):
             with open(path, encoding="utf-8") as fh:
-                d.update(json.load(fh))
+                target.update(json.load(fh))
     return metrics, importance
 
 
@@ -2804,9 +3258,22 @@ def load_knowledge_base():
     return "Terapkan pola makan sehat, aktivitas fisik teratur, tidak merokok."
 
 
-MODEL = load_model()
-METRICS, IMPORTANCE = load_meta()
+MODEL = load_model(_artifact_mtime(MODEL_PATH))
+METRICS, IMPORTANCE = load_meta(
+    _artifact_mtime(METRICS_PATH), _artifact_mtime(IMPORTANCE_PATH))
 KB_TEXT = load_knowledge_base()
+
+
+def _prediction_threshold() -> float:
+    try:
+        threshold = float(METRICS.get("recommended_threshold", 0.5))
+    except (TypeError, ValueError):
+        return 0.5
+    return min(max(threshold, 0.01), 0.99)
+
+
+PREDICTION_THRESHOLD = _prediction_threshold()
+MODEL_VERSION = str(METRICS.get("model_version") or "unknown")
 
 # ---------------------------------------------------------------------------
 # Lapisan Generative AI (Gemini)
@@ -2834,6 +3301,8 @@ SYSTEM_PROMPT_TEMPLATE = """Kamu adalah asisten kesehatan virtual cerdas yang be
 Berikut adalah data pasien saat ini:
 - Hasil Ekstraksi Lab: {data_lab_pasien}
 - Skor skrining awal model (bukan probabilitas klinis): {persentase_risiko}/100
+- Label skrining model: {label_model} (threshold {threshold_prediksi})
+- Versi model: {model_version}
 - Pangkalan Pengetahuan Terkait (RAG — paragraf paling relevan untuk pasien ini): {panduan_kemenkes}
 
 TUGASMU:
@@ -2911,6 +3380,9 @@ def gemini_rekomendasi(data_lab: dict, persentase: float) -> str:
         p = SYSTEM_PROMPT_TEMPLATE.format(
             data_lab_pasien=json.dumps(data_lab, ensure_ascii=False, default=str),
             persentase_risiko=f"{persentase:.0f}",
+            label_model=("Positif" if persentase / 100.0 >= PREDICTION_THRESHOLD else "Negatif"),
+            threshold_prediksi=f"{PREDICTION_THRESHOLD:.4f}",
+            model_version=MODEL_VERSION,
             panduan_kemenkes=konteks or KB_TEXT,
         )
         return f"{p}\n{extra}" if extra else p
@@ -2933,7 +3405,12 @@ def gemini_rekomendasi(data_lab: dict, persentase: float) -> str:
 
     # Tugas latar belakang 2: peninjauan guardrail oleh model support_1
     st.session_state["ai_review_note"] = None
-    if narasi and not ai_safety.is_safe_patient_text(narasi):
+    narasi_aman = (
+        ai_router.patient_safe_lifestyle_text(narasi)
+        if narasi and ai_router and hasattr(ai_router, "patient_safe_lifestyle_text")
+        else narasi if narasi and ai_safety.is_safe_patient_text(narasi) else None
+    )
+    if narasi and not narasi_aman:
         st.session_state["ai_review_note"] = (
             "Jawaban AI tidak ditampilkan karena tidak lolos pemeriksaan keselamatan.")
         return ai_safety.safe_static_recommendation()
@@ -2950,8 +3427,8 @@ def gemini_rekomendasi(data_lab: dict, persentase: float) -> str:
             st.session_state["ai_review_note"] = (
                 "Rekomendasi lolos peninjauan guardrail otomatis.")
 
-    if narasi:
-        return narasi
+    if narasi_aman:
+        return narasi_aman
 
     # Fallback: Gemini langsung (perilaku lama)
     if HAS_GENAI:
@@ -2959,8 +3436,13 @@ def gemini_rekomendasi(data_lab: dict, persentase: float) -> str:
             model = genai.GenerativeModel(GEMINI_MODEL)
             text = model.generate_content(
                 prompt, request_options={"timeout": 90}).text
-            if ai_safety.is_safe_patient_text(text):
-                return text
+            text_aman = (
+                ai_router.patient_safe_lifestyle_text(text)
+                if ai_router and hasattr(ai_router, "patient_safe_lifestyle_text")
+                else text if ai_safety.is_safe_patient_text(text) else None
+            )
+            if text_aman:
+                return text_aman
             st.session_state["ai_review_note"] = (
                 "Jawaban Gemini tidak ditampilkan karena tidak lolos pemeriksaan keselamatan.")
         except Exception:
@@ -2990,11 +3472,60 @@ from preprocessing import ALL_FEATURES, prepare_input
 def hitung_risiko(values: dict) -> float:
     if input_validation is None:
         raise RuntimeError("Modul validasi input tidak tersedia.")
+    if MODEL is None:
+        raise RuntimeError("Model machine learning belum tersedia.")
     errors = input_validation.validate_patient_data(values)
     if errors:
         raise ValueError("Data pemeriksaan tidak valid: " + "; ".join(errors))
+    model_features = list(getattr(MODEL, "feature_names_in_", ALL_FEATURES))
+    metadata = getattr(MODEL, "training_metadata_", {})
+    if model_features != ALL_FEATURES or metadata.get("input_features") != ALL_FEATURES:
+        raise RuntimeError("Skema fitur model tidak sinkron dengan form skrining.")
+    if str(metadata.get("model_version", "unknown")) != MODEL_VERSION:
+        raise RuntimeError("Versi artefak model tidak sinkron dengan metadata aplikasi.")
     X = prepare_input(values)
     return float(MODEL.predict_proba(X)[0, 1])
+
+
+def prediksi_model(values: dict) -> tuple[float, bool]:
+    """Return the model score and threshold-based screening label."""
+    score = hitung_risiko(values)
+    return score, score >= PREDICTION_THRESHOLD
+
+
+@st.cache_data(max_entries=1)
+def _training_numeric_bounds() -> dict[str, tuple[float, float]]:
+    """Load robust training bounds used only for an OOD warning."""
+    path = os.path.join(ROOT_DIR, "data", "heart_disease.csv")
+    try:
+        frame = pd.read_csv(path).rename(columns={"thalch": "thalach"})
+        bounds = {}
+        for field in ("age", "trestbps", "chol", "thalach", "oldpeak", "ca"):
+            values = pd.to_numeric(frame.get(field), errors="coerce").dropna()
+            if not values.empty:
+                bounds[field] = (float(values.quantile(0.01)),
+                                 float(values.quantile(0.99)))
+        return bounds
+    except Exception:
+        log.warning("Batas OOD data latih tidak dapat dimuat.", exc_info=True)
+        return {}
+
+
+def _ood_warnings(values: dict) -> list[str]:
+    """Return warnings for numeric inputs outside the central training range."""
+    warnings = []
+    for field, (lower, upper) in _training_numeric_bounds().items():
+        try:
+            value = float(values.get(field))
+        except (TypeError, ValueError):
+            continue
+        if value < lower or value > upper:
+            warnings.append(
+                f"{field}={value:g} berada di luar sebaran utama data latih "
+                f"({lower:g}–{upper:g}). Hasil hanya indikatif dan perlu "
+                "ditinjau tenaga kesehatan."
+            )
+    return warnings
 
 
 def saran_kartu(data_lab: dict) -> list[dict]:
@@ -3192,7 +3723,8 @@ def generate_pdf_report(values: dict, risiko: float, badge: str, pesan: str, use
     story.append(t_patient)
     story.append(Spacer(1, 14))
 
-    risk_color = colors.HexColor('#16a34a') if risiko <= 40 else (colors.HexColor('#f59e0b') if risiko <= 70 else colors.HexColor('#dc2626'))
+    threshold_percent = PREDICTION_THRESHOLD * 100.0
+    risk_color = colors.HexColor('#16a34a') if risiko < threshold_percent else (colors.HexColor('#f59e0b') if risiko <= 70 else colors.HexColor('#dc2626'))
     res_style = ParagraphStyle(
         'RiskRes',
         parent=styles['Heading2'],
@@ -3202,6 +3734,13 @@ def generate_pdf_report(values: dict, risiko: float, badge: str, pesan: str, use
         spaceAfter=4
     )
     story.append(Paragraph(f"Skor Skrining Awal Model: {risiko:.1f}/100 &mdash; {badge}", res_style))
+    label_pdf = "Positif" if risiko / 100.0 >= PREDICTION_THRESHOLD else "Negatif"
+
+    story.append(Paragraph(
+        f"Model {html.escape(MODEL_VERSION)} &bull; threshold {PREDICTION_THRESHOLD:.4f} &bull; "
+        f"label skrining: {label_pdf}",
+        ParagraphStyle('ModelMeta', parent=styles['Normal'], fontSize=8.5,
+                       textColor=colors.HexColor('#64748b'), spaceAfter=6)))
     story.append(Paragraph(html.escape(str(pesan)), ParagraphStyle('RiskMsg', parent=styles['Normal'], fontSize=9.5, textColor=colors.HexColor('#334155'), spaceAfter=14)))
 
     story.append(Paragraph("<b>Rekomendasi Personal Klinis (AI):</b>", ParagraphStyle('RecHead', parent=styles['Normal'], fontSize=11, textColor=colors.HexColor('#0f172a'), spaceAfter=6)))
@@ -3228,6 +3767,8 @@ def _pesan_whatsapp(values: dict, risiko: float, badge: str, pesan: str, nama: s
         f"Kolesterol : {values.get('chol')} mg/dL",
         "",
         f"Skor skrining awal model : *{risiko:.0f}/100* ({badge})",
+        f"Label model : {'Positif' if risiko / 100.0 >= PREDICTION_THRESHOLD else 'Negatif'} "
+        f"(threshold {PREDICTION_THRESHOLD:.4f}, model {MODEL_VERSION})",
         pesan,
         "",
         "🌿 Rekomendasi:",
@@ -3313,8 +3854,12 @@ def render_output_page(values: dict) -> None:
         for error in errors:
             st.write(f"- {error}")
         return
-    risiko = hitung_risiko(values) * 100.0
-    if risiko <= 40:
+    probabilitas, label_positif = prediksi_model(values)
+    risiko = probabilitas * 100.0
+    for warning in _ood_warnings(values):
+        st.warning("Peringatan OOD: " + warning)
+    threshold_percent = PREDICTION_THRESHOLD * 100.0
+    if risiko < threshold_percent:
         warna, badge, cap = "#16a34a", "SKOR AWAL RELATIF RENDAH", "SKRINING"
         gs, ge = "#22c55e", "#a3e635"
         tag_bg, tag_fg, tag_bd = "#ECFDF5", "#059669", "#A7F3D0"
@@ -3395,15 +3940,17 @@ def render_output_page(values: dict) -> None:
           </div>
         </div>
         """, unsafe_allow_html=True)
-        st.write("")
-        if st.button("⬅️ Kembali ke Input", type="primary", key="btn_kembali_sidebar", width="stretch"):
+        st.space("small")
+        if st.button("⬅️ Kembali ke Input", type="primary", key="btn_kembali_sidebar", width="stretch", wrap=True):
+            st.session_state["screening_step"] = "input"
+            st.session_state["screening_loading"] = False
             st.session_state.page = "input"
             st.rerun()
 
     # ---------- MAIN CONTENT AREA ----------
     with col_main:
         # TOP: Kartu Ringkasan Parameter Klinis
-        st.markdown(f"""
+        st.markdown(textwrap.dedent(f"""
         <div class="hds-summary-card">
           <div class="hds-section-title">🧾 Ringkasan Parameter Klinis
             <span class="hds-badge-soft">✅ Analisis Selesai</span>
@@ -3415,47 +3962,57 @@ def render_output_page(values: dict) -> None:
             <div class="hds-summary-item"><div class="hds-summary-ico">🧪</div><div><div class="hds-summary-label">Kolesterol</div><div class="hds-summary-val">{chol_val} <span class="hds-summary-unit">mg/dL</span></div></div></div>
           </div>
         </div>
-        """, unsafe_allow_html=True)
+        """), unsafe_allow_html=True)
 
-        # BOTTOM: Split Layout (Risiko | Rekomendasi)
-        col_pred, col_rekom = st.columns([1.0, 1.12], gap="medium")
+        # BOTTOM: grid responsif (Risiko | Rekomendasi)
+        result_grid = st.grid(2, min_column_width=340, gap="medium")
 
-        with col_pred:
-            st.markdown(f"""
-            <div class="hds-panel-card">
-              <div class="hds-section-title">📈 Skor Skrining Awal Model
-                <span class="hds-badge-soft">Predictive AI</span>
-              </div>
-              {render_ring_gauge_svg(risiko, cap, gs, ge)}
-              <div class="hds-gauge-verdict">
-                <div class="hds-gauge-badge" style="color:{warna};">{badge}</div>
-                <div class="hds-gauge-pesan">{pesan}</div>
-              </div>
-              <div class="hds-vital-grid">
-                <div class="hds-vital-card" style="border-top-color:{bp_color};"><div class="hds-vital-ico">🩺</div><div class="hds-vital-label">Tekanan Darah</div><div class="hds-vital-value">{bp_val} mmHg</div><div class="hds-vital-status" style="color:{bp_color};">{bp_status}</div></div>
-                <div class="hds-vital-card" style="border-top-color:{chol_color};"><div class="hds-vital-ico">🧪</div><div class="hds-vital-label">Kolesterol</div><div class="hds-vital-value">{chol_val} mg/dL</div><div class="hds-vital-status" style="color:{chol_color};">{chol_status}</div></div>
-                <div class="hds-vital-card" style="border-top-color:#0EA5E9;"><div class="hds-vital-ico">💓</div><div class="hds-vital-label">Detak Maksimal</div><div class="hds-vital-value">{u_thalach} bpm</div><div class="hds-vital-status" style="color:#0A7295;">Zona Latihan</div></div>
-              </div>
-            </div>
-            """, unsafe_allow_html=True)
+        with result_grid.cell():
+            panel_html = (
+                '<div class="hds-panel-card">'
+                '<div class="hds-section-title">📈 Skor Skrining Awal Model'
+                '<span class="hds-badge-soft">Predictive AI</span></div>'
+                f'{render_ring_gauge_svg(risiko, cap, gs, ge).strip()}'
+                '<div class="hds-gauge-verdict">'
+                f'<div class="hds-gauge-badge" style="color:{warna};">{badge}</div>'
+                f'<div class="hds-gauge-pesan">{pesan}</div>'
+                '</div><div class="hds-vital-grid">'
+                f'<div class="hds-vital-card" style="border-top-color:{bp_color};"><div class="hds-vital-ico">🩺</div><div class="hds-vital-label">Tekanan Darah</div><div class="hds-vital-value">{bp_val} mmHg</div><div class="hds-vital-status" style="color:{bp_color};">{bp_status}</div></div>'
+                f'<div class="hds-vital-card" style="border-top-color:{chol_color};"><div class="hds-vital-ico">🧪</div><div class="hds-vital-label">Kolesterol</div><div class="hds-vital-value">{chol_val} mg/dL</div><div class="hds-vital-status" style="color:{chol_color};">{chol_status}</div></div>'
+                f'<div class="hds-vital-card" style="border-top-color:#0EA5E9;"><div class="hds-vital-ico">💓</div><div class="hds-vital-label">Detak Maksimal</div><div class="hds-vital-value">{u_thalach} bpm</div><div class="hds-vital-status" style="color:#0A7295;">Zona Latihan</div></div>'
+                '</div></div>'
+            )
+            st.markdown(panel_html, unsafe_allow_html=True)
+            st.caption(
+                f"Model {MODEL_VERSION} • threshold klasifikasi "
+                f"{PREDICTION_THRESHOLD:.3f} • label skrining: "
+                f"{'Positif' if label_positif else 'Negatif'}"
+            )
 
-            # 3 Tombol aksi (Sesuaikan, Unduh JSON, Unduh PDF)
-            st.write("")
-            c_act1, c_act2, c_act3 = st.columns(3, gap="small")
-            with c_act1:
-                if st.button("🔄 Sesuaikan", width="stretch", type="secondary", key="btn_sesuaikan_gauge"):
+            # Tombol aksi memakai horizontal container native agar wrap otomatis.
+            st.space("small")
+            with st.container(horizontal=True, gap="small", vertical_alignment="center"):
+                if st.button("🔄 Sesuaikan", width="stretch", type="secondary", key="btn_sesuaikan_gauge", wrap=True):
                     st.session_state.page = "input"
+                    st.session_state.screening_step = "input"
+                    st.session_state.screening_loading = False
                     st.rerun()
-            with c_act2:
                 st.download_button(
                     "📥 Unduh JSON",
-                    data=json.dumps({"input_pasien": values, "skor_skrining_model_0_100": round(risiko, 1), "kategori_skrining": badge}, indent=2),
+                    data=json.dumps({
+                        "input_pasien": values,
+                        "skor_skrining_model_0_100": round(risiko, 1),
+                        "kategori_skrining": badge,
+                        "label_model": "positif" if label_positif else "negatif",
+                        "threshold_prediksi": PREDICTION_THRESHOLD,
+                        "model_version": MODEL_VERSION,
+                    }, indent=2),
                     file_name=f"analisis_jantung_{u_age}thn.json",
                     mime="application/json",
                     width="stretch",
-                    key="dl_json_gauge"
+                    key="dl_json_gauge",
+                    wrap=True,
                 )
-            with c_act3:
                 try:
                     user_name = st.session_state.get("user", {}).get("name", "Pasien")
                     pdf_bytes = generate_pdf_report(values, risiko, badge, pesan, user_name)
@@ -3465,7 +4022,8 @@ def render_output_page(values: dict) -> None:
                         file_name=f"laporan_medis_jantung_{u_age}thn.pdf",
                         mime="application/pdf",
                         width="stretch",
-                        key="dl_pdf_gauge"
+                        key="dl_pdf_gauge",
+                        wrap=True,
                     )
                 except Exception as e:
                     st.caption(f"PDF: {e}")
@@ -3503,7 +4061,7 @@ def render_output_page(values: dict) -> None:
                 </div>
                 """, unsafe_allow_html=True)
 
-        with col_rekom:
+        with result_grid.cell():
             st.markdown(
                 '<div class="hds-panel-card"><div class="hds-section-title">🌱 Rekomendasi Personal Klinis'
                 '<span class="hds-badge-soft">Generative AI</span></div>'
@@ -3518,14 +4076,14 @@ def render_output_page(values: dict) -> None:
             if "rekom_text" not in st.session_state:
                 with st.spinner("Menyusun rekomendasi personal klinis (Generative AI)..."):
                     router_siap = bool(ai_router and ai_router.is_configured())
-                    if (HAS_GENAI or router_siap) and risiko > 40.0:
+                    if (HAS_GENAI or router_siap) and risiko >= (PREDICTION_THRESHOLD * 100.0):
                         st.session_state["rekom_text"] = gemini_rekomendasi(values, risiko)
                     else:
                         st.session_state["rekom_text"] = rekomendasi_fallback(values, risiko)
                     st.session_state["rekom_key"] = kunci_hasil
 
             if "rekom_text" in st.session_state:
-                st.markdown("---")
+                st.divider()
                 st.markdown(st.session_state["rekom_text"])
                 if st.session_state.get("ai_review_note"):
                     st.caption(st.session_state["ai_review_note"])
@@ -3545,8 +4103,10 @@ def render_output_page(values: dict) -> None:
         'bukan probabilitas klinis individual yang tervalidasi dan <b>BUKAN</b> diagnosis medis. '
         'Hasil harus ditafsirkan tenaga kesehatan.</div></div>',
         unsafe_allow_html=True)
-    st.write("")
-    if st.button("⬅️ Kembali ke Input Data", type="primary", width="stretch", key="btn_kembali_page_bottom"):
+    st.space("small")
+    if st.button("⬅️ Kembali ke Input Data", type="primary", width="stretch", key="btn_kembali_page_bottom", wrap=True):
+        st.session_state["screening_step"] = "input"
+        st.session_state["screening_loading"] = False
         st.session_state.page = "input"
         st.rerun()
 
@@ -3561,7 +4121,7 @@ def render_hasil_prediksi(values: dict) -> None:
 # ---------------------------------------------------------------------------
 def _kategori_risiko(risiko: float) -> tuple[str, str, str]:
     """Petakan skor model -> label skrining non-diagnostik dan kelas UI."""
-    if risiko <= 40:
+    if risiko < (PREDICTION_THRESHOLD * 100.0):
         return "Skor skrining awal model: relatif rendah", "risk-rendah", "Terkirim"
     elif risiko <= 70:
         return "Skor skrining awal model: sedang", "risk-sedang", "Terkirim"
@@ -3586,14 +4146,28 @@ def _current_owner_id() -> str | None:
     return email or (user_id if user_id else None)
 
 
-def _is_wa_admin() -> bool:
-    email = str((st.session_state.get("user") or {}).get("email") or "").strip().lower()
-    admins = {
-        value.strip().lower()
-        for value in os.getenv("WA_ADMIN_EMAILS", "").split(",")
-        if value.strip()
-    }
-    return bool(email and email in admins)
+def _current_patient_wa() -> str:
+    """Return the active patient's WhatsApp number in canonical ``628...`` form."""
+    kontak = st.session_state.get("pasien_kontak") or {}
+    nomor = str(kontak.get("no_wa") or "").strip()
+    if not nomor:
+        nomor = str((st.session_state.get("user") or {}).get("no_wa") or "").strip()
+    if not nomor and db_store is not None:
+        owner_id = _current_owner_id()
+        if owner_id:
+            try:
+                riwayat = db_store.load_riwayat(owner_id, limit=1)
+                nomor = str((riwayat[0] if riwayat else {}).get("no_wa") or "").strip()
+            except Exception:
+                nomor = ""
+    if not nomor:
+        return ""
+    if whatsapp_notifier is None:
+        return nomor
+    try:
+        return whatsapp_notifier.normalize_wa_number(nomor)
+    except Exception:
+        return nomor
 
 
 def _catat_riwayat(values: dict) -> str:
@@ -3609,7 +4183,8 @@ def _catat_riwayat(values: dict) -> str:
             st.write(f"- {error}")
         return ""
     try:
-        risiko = hitung_risiko(values) * 100.0
+        probabilitas, label_positif = prediksi_model(values)
+        risiko = probabilitas * 100.0
     except Exception as exc:
         st.error(f"Prediksi tidak dapat diproses: {exc}")
         return ""
@@ -3631,6 +4206,9 @@ def _catat_riwayat(values: dict) -> str:
         "risiko": round(risiko, 1),
         "kategori": label,
         "status": status,
+        "label_model": "positif" if label_positif else "negatif",
+        "threshold_prediksi": PREDICTION_THRESHOLD,
+        "model_version": MODEL_VERSION,
     }
     st.session_state.setdefault("riwayat", []).append(rek)
     st.session_state["riwayat_page"] = 0
@@ -3648,7 +4226,12 @@ def _catat_riwayat(values: dict) -> str:
             "risiko": rek["risiko"],
             "kategori": label,
             "status": status,
-            "nilai_json": json.dumps(values, ensure_ascii=False, default=str),
+            "nilai_json": json.dumps({
+                **values,
+                "label_model": rek["label_model"],
+                "threshold_prediksi": rek["threshold_prediksi"],
+                "model_version": rek["model_version"],
+            }, ensure_ascii=False, default=str),
             "rekomendasi": "",
             "whatsapp_status": "pending",
             "consent_at": now.isoformat(timespec="seconds"),
@@ -3708,6 +4291,28 @@ def _wa_status_meta(val: str) -> tuple[str, str, str]:
     return _WA_STATUS_META.get(st, _WA_STATUS_META["pending"])
 
 
+def _canonical_wa_status(val: str) -> str:
+    """Normalize WA status without requiring a live database module."""
+    if db_store:
+        return db_store.normalize_wa_status(val)
+    value = str(val or "pending").strip().lower()
+    return value if value in _WA_STATUS_META else "pending"
+
+
+def _history_score(record: dict) -> float:
+    """Return a safe numeric score for legacy or partially malformed rows."""
+    try:
+        score = float(record.get("risiko", 0) or 0)
+        return score if score == score else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _history_text(record: dict, key: str, default: str = "") -> str:
+    value = record.get(key, default)
+    return str(default if value is None else value)
+
+
 def render_riwayat_dashboard() -> None:
     """Halaman Dashboard 'DATA RIWAYAT PEMERIKSAAN' dengan pencarian, filter,
     tabel responsif, badge risiko berwarna, chip status, dan paginasi."""
@@ -3726,27 +4331,15 @@ def render_riwayat_dashboard() -> None:
 
     # --- Kartu statistik ringkas ---
     total = len(riwayat)
-    eskalasi = sum(1 for r in riwayat if r["status"] == "Eskalasi")
-    rata_risiko = round(sum(r["risiko"] for r in riwayat) / total, 1) if total else 0.0
-    s1, s2, s3 = st.columns(3, gap="small")
-    with s1:
-        st.markdown(
-            f'<div class="riwayat-stat-card"><div class="riwayat-stat-num">{total}</div>'
-            f'<div class="riwayat-stat-label">Total Pemeriksaan</div></div>',
-            unsafe_allow_html=True,
-        )
-    with s2:
-        st.markdown(
-            f'<div class="riwayat-stat-card"><div class="riwayat-stat-num">{eskalasi}</div>'
-            f'<div class="riwayat-stat-label">Perlu Eskalasi</div></div>',
-            unsafe_allow_html=True,
-        )
-    with s3:
-        st.markdown(
-            f'<div class="riwayat-stat-card"><div class="riwayat-stat-num">{rata_risiko}/100</div>'
-            f'<div class="riwayat-stat-label">Rata-rata Skor Skrining</div></div>',
-            unsafe_allow_html=True,
-        )
+    eskalasi = sum(1 for r in riwayat if _history_text(r, "status") == "Eskalasi")
+    rata_risiko = round(sum(_history_score(r) for r in riwayat) / total, 1) if total else 0.0
+    stat_total, stat_eskalasi, stat_rata = st.columns(3, gap="small")
+    with stat_total:
+        st.metric("Total Pemeriksaan", total, border=True, height="stretch")
+    with stat_eskalasi:
+        st.metric("Perlu Eskalasi", eskalasi, border=True, height="stretch")
+    with stat_rata:
+        st.metric("Rata-rata Skor Skrining", f"{rata_risiko}/100", border=True, height="stretch")
 
     # --- Bar Pencarian (kiri) + Filter (kanan) ---
     col_cari, col_filter = st.columns([2.0, 1.15], gap="small")
@@ -3763,30 +4356,38 @@ def render_riwayat_dashboard() -> None:
             key="riwayat_filter", label_visibility="collapsed",
         )
 
+    # Reset pagination when the active query changes; otherwise a previous
+    # page can point beyond the filtered result set and look like data loss.
+    filter_signature = (kata_kunci.strip().lower(), urutan)
+    if st.session_state.get("riwayat_filter_signature") != filter_signature:
+        st.session_state["riwayat_filter_signature"] = filter_signature
+        st.session_state["riwayat_page"] = 0
+
     # --- Terapkan pencarian + filter ---
     data = list(riwayat)
     if kata_kunci:
         k = kata_kunci.lower().strip()
-        data = [r for r in data if k in r["id"].lower() or k in r["nama"].lower()]
+        data = [r for r in data if k in _history_text(r, "id").lower()
+                or k in _history_text(r, "nama").lower()]
     if urutan == "Terbaru":
-        data.sort(key=lambda r: r["dt"], reverse=True)
+        data.sort(key=lambda r: r.get("dt") or datetime.datetime.min, reverse=True)
     elif urutan == "Terlama":
-        data.sort(key=lambda r: r["dt"])
+        data.sort(key=lambda r: r.get("dt") or datetime.datetime.min)
     elif urutan == "Skor Tertinggi":
-        data.sort(key=lambda r: r["risiko"], reverse=True)
+        data.sort(key=_history_score, reverse=True)
     elif urutan == "Skor Terendah":
-        data.sort(key=lambda r: r["risiko"])
+        data.sort(key=_history_score)
     elif urutan == "Status: Eskalasi":
-        data = [r for r in data if r["status"] == "Eskalasi"]
-        data.sort(key=lambda r: r["dt"], reverse=True)
+        data = [r for r in data if _history_text(r, "status") == "Eskalasi"]
+        data.sort(key=lambda r: r.get("dt") or datetime.datetime.min, reverse=True)
     elif urutan == "Status: Terkirim":
-        data = [r for r in data if r["status"] == "Terkirim"]
-        data.sort(key=lambda r: r["dt"], reverse=True)
+        data = [r for r in data if _history_text(r, "status") == "Terkirim"]
+        data.sort(key=lambda r: r.get("dt") or datetime.datetime.min, reverse=True)
     elif urutan == "Notifikasi WhatsApp":
         # Kumpulkan catatan bermasalah (failed/invalid/skipped/pending) —
         # termasuk nomor pasien baru yang gagal divalidasi ('invalid').
-        data = [r for r in data if db_store.normalize_wa_status(r.get("whatsapp_status")) != "sent"]
-        data.sort(key=lambda r: r["dt"], reverse=True)
+        data = [r for r in data if _canonical_wa_status(r.get("whatsapp_status")) != "sent"]
+        data.sort(key=lambda r: r.get("dt") or datetime.datetime.min, reverse=True)
 
     # --- Paginasi ---
     per_page = 5
@@ -3799,24 +4400,31 @@ def render_riwayat_dashboard() -> None:
 
     # --- Render tabel (HTML kustom agar badge & chip penuh warna) ---
     if not baris:
+        empty_message = (
+            "Belum ada riwayat pemeriksaan. Jalankan skrining untuk menyimpan hasil pertama."
+            if not riwayat
+            else "Tidak ada riwayat yang cocok dengan pencarian/filter."
+        )
         st.markdown(
-            '<div class="riwayat-table-wrap"><div class="riwayat-empty">'
-            '🔍 Tidak ada riwayat yang cocok dengan pencarian/filter.</div></div>',
+            f'<div class="riwayat-table-wrap"><div class="riwayat-empty">'
+            f'{html.escape(empty_message)}</div></div>',
             unsafe_allow_html=True,
         )
     else:
         rows_html = []
         for r in baris:
-            _lbl, css, _st = _kategori_risiko(r["risiko"])
-            status_css = "status-eskalasi" if r["status"] == "Eskalasi" else "status-terkirim"
+            score = _history_score(r)
+            _lbl, css, _st = _kategori_risiko(score)
+            status = _history_text(r, "status", "Terkirim")
+            status_css = "status-eskalasi" if status == "Eskalasi" else "status-terkirim"
             status_ikon = "⚡" if r["status"] == "Eskalasi" else "✓"
             wa_ikon, wa_lbl, wa_css = _wa_status_meta(r.get("whatsapp_status", "pending"))
             rows_html.append(
                 '<tr>'
-                    f'<td><span class="riwayat-id">{html.escape(str(r["id"]))}</span><br>'
-                    f'<span class="riwayat-date">{html.escape(str(r["nama"]))}</span></td>'
-                    f'<td><span class="riwayat-date">{html.escape(str(r["tanggal"]))}</span></td>'
-                f'<td>{r["usia"]} thn</td>'
+                    f'<td><span class="riwayat-id">{html.escape(_history_text(r, "id"))}</span><br>'
+                    f'<span class="riwayat-date">{html.escape(_history_text(r, "nama", "Pasien"))}</span></td>'
+                    f'<td><span class="riwayat-date">{html.escape(_history_text(r, "tanggal"))}</span></td>'
+                f'<td>{html.escape(_history_text(r, "usia", "-"))} thn</td>'
                     f'<td><span class="risk-badge {css}">{r["risiko"]:.0f}/100 · {html.escape(str(r["kategori"]))}</span></td>'
                     f'<td><span class="status-chip {status_css}">{status_ikon} {html.escape(str(r["status"]))}</span></td>'
                 f'<td><span class="status-chip {wa_css}">{wa_ikon} {wa_lbl}</span></td>'
@@ -3832,27 +4440,20 @@ def render_riwayat_dashboard() -> None:
         )
 
     # --- Kontrol Paginasi ---
-    st.markdown(
-        f'<div class="pagination-bar"><span class="pagination-info">'
-        f'Menampilkan {mulai + 1}–{mulai + len(baris)} dari {len(data)} catatan'
-        f'</span></div>',
-        unsafe_allow_html=True,
-    )
-    col_prev, col_info, col_next = st.columns([1, 1.6, 1], gap="small")
-    with col_prev:
-        if st.button("‹ Prev", key="riwayat_prev", disabled=(halaman <= 0), width="stretch"):
-            st.session_state["riwayat_page"] = max(0, halaman - 1)
-            st.rerun()
-    with col_info:
-        st.markdown(
-            f'<div class="pagination-info" style="text-align:center; padding-top:10px;">'
-            f'Halaman {halaman + 1} dari {total_halaman}</div>',
-            unsafe_allow_html=True,
-        )
-    with col_next:
-        if st.button("Next ›", key="riwayat_next", disabled=(halaman >= total_halaman - 1), width="stretch"):
-            st.session_state["riwayat_page"] = min(total_halaman - 1, halaman + 1)
-            st.rerun()
+    if data:
+        st.caption(f"Menampilkan {mulai + 1}–{mulai + len(baris)} dari {len(data)} catatan")
+        if total_halaman > 1:
+            with st.container(horizontal=True, horizontal_alignment="center", gap="small", vertical_alignment="center"):
+                if st.button("‹ Prev", key="riwayat_prev", disabled=(halaman <= 0), width="content", wrap=True):
+                    st.session_state["riwayat_page"] = max(0, halaman - 1)
+                    st.rerun()
+                st.markdown(
+                    f'<div class="pagination-info">Halaman {halaman + 1} dari {total_halaman}</div>',
+                    unsafe_allow_html=True,
+                )
+                if st.button("Next ›", key="riwayat_next", disabled=(halaman >= total_halaman - 1), width="content", wrap=True):
+                    st.session_state["riwayat_page"] = min(total_halaman - 1, halaman + 1)
+                    st.rerun()
 
     # --- Ekspor CSV (hasil filter aktif, termasuk status WA ternormalisasi) ---
     import csv, io
@@ -3862,15 +4463,18 @@ def render_riwayat_dashboard() -> None:
                      "status", "whatsapp_status", "no_wa"])
     for r in data:
         writer.writerow([
-            r["id"], r["nama"], r["tanggal"], r["usia"], r["risiko"], r["kategori"],
-            r["status"],
-            db_store.normalize_wa_status(r.get("whatsapp_status")) if db_store else r.get("whatsapp_status", "pending"),
+            _history_text(r, "id"), _history_text(r, "nama", "Pasien"),
+            _history_text(r, "tanggal"), _history_text(r, "usia", "-"),
+            _history_score(r), _history_text(r, "kategori"),
+            _history_text(r, "status", "Terkirim"),
+            _canonical_wa_status(r.get("whatsapp_status")),
             r.get("no_wa", ""),
         ])
     st.download_button(
         "📥 Unduh Riwayat (CSV)", data=buf.getvalue().encode("utf-8-sig"),
         file_name="riwayat_pemeriksaan_jantung.csv",
         mime="text/csv", key="btn_riwayat_csv",
+        width="stretch", wrap=True, disabled=not data,
     )
 
 
@@ -3888,7 +4492,7 @@ if user_info:
         f'{avatar_html}'
         f'<div class="user-corner-info">'
         f'<div class="user-corner-name" title="{u_email}">{u_name}</div>'
-        f'<div class="user-corner-status">🟢 Google SSO</div>'
+        f'<div class="user-corner-status">🟢 {html.escape("Google SSO" if user_info.get("google_id") else "Akun lokal")}</div>'
         f'</div>'
         f'<a href="?logout=true" target="_self" class="user-corner-logout-btn" title="Keluar dari Akun">'
         f'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
@@ -3918,7 +4522,7 @@ else:
     )
 
 nav_icon_b64 = ""
-fp_nav_ico = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "medical_heart_icon.png")
+fp_nav_ico = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "logo elrahma.jpg")
 if os.path.exists(fp_nav_ico):
     with open(fp_nav_ico, "rb") as fh:
         nav_icon_b64 = base64.b64encode(fh.read()).decode("utf-8")
@@ -3930,8 +4534,16 @@ nav_logo_tag = f'<img src="data:image/png;base64,{nav_icon_b64}" alt="Logo" styl
     '</svg>'
 )
 
-# Shell navigasi desktop. Pada layar ponsel Streamlit mengubah sidebar ini
+# Shell navigasi tunggal. Pada layar ponsel Streamlit mengubah sidebar ini
 # menjadi panel hamburger bawaan, sehingga area formulir tetap lapang.
+if "active_page" not in st.session_state:
+    st.session_state.active_page = "Dashboard"
+
+def set_page(page_name: str) -> None:
+    st.session_state.active_page = page_name
+    st.session_state.page = "input"
+    st.session_state.screening_step = "input"
+
 with st.sidebar:
     st.markdown(
         f'<div class="sidebar-brand">{nav_logo_tag}<div><strong>Pusat Pendidikan<br>El Rahma</strong>'
@@ -3939,15 +4551,33 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     st.markdown('<div class="sidebar-section">Menu utama</div>', unsafe_allow_html=True)
-    st.button("Dashboard", icon=":material/dashboard:", key="side_dashboard", width="stretch")
-    if st.button("Skrining Baru", icon=":material/favorite:", key="side_screening", type="primary", width="stretch"):
-        st.session_state.page = "input"
-        st.rerun()
-    st.button("Riwayat Medis", icon=":material/history:", key="side_history", width="stretch")
-    st.button("Pesan", icon=":material/mail:", key="side_messages", width="stretch")
-    st.button("Notifikasi", icon=":material/notifications:", key="side_notifications", width="stretch")
+    st.button("Dashboard", icon=":material/dashboard:", key="side_dashboard", on_click=set_page, args=("Dashboard",), type="primary" if st.session_state.active_page == "Dashboard" else "secondary", width="stretch", wrap=True)
+    st.button("Skrining Baru", icon=":material/favorite:", key="side_screening", on_click=set_page, args=("Skrining Baru",), type="primary" if st.session_state.active_page == "Skrining Baru" else "secondary", width="stretch", wrap=True)
+    for _label, _icon, _key in [
+        ("Upload Lab (AI)", ":material/upload_file:", "side_upload"),
+        ("Riwayat Pasien", ":material/history:", "side_history"),
+    ]:
+        st.button(_label, icon=_icon, key=_key, on_click=set_page, args=(_label,), type="primary" if st.session_state.active_page == _label else "secondary", width="stretch", wrap=True)
     st.markdown('<div class="sidebar-bottom"></div>', unsafe_allow_html=True)
-    st.button("Settings", icon=":material/settings:", key="side_settings", width="stretch")
+    sidebar_user = st.session_state.get("user", {})
+    sidebar_picture = html.escape(str(sidebar_user.get("picture", "")), quote=True)
+    sidebar_name = str(sidebar_user.get("name", "Pengguna"))
+    sidebar_initials = "".join(part[0] for part in sidebar_name.split()[:2]).upper() or "U"
+    sidebar_avatar = f'<img src="{sidebar_picture}" alt="Avatar" />' if sidebar_picture else f'<span class="sidebar-avatar-fallback">{html.escape(sidebar_initials)}</span>'
+    sidebar_id = str(sidebar_user.get("id", "")).lower()
+    sidebar_auth_label = "Google SSO" if sidebar_user.get("google_id") else "Akun lokal"
+    st.markdown(
+        f'<div class="sidebar-user"><div class="sidebar-user-row">{sidebar_avatar}<div class="sidebar-user-copy">'
+        f'<strong>{html.escape(sidebar_name)}</strong>'
+        f'<span class="sidebar-sso">● {html.escape(sidebar_auth_label)}</span></div></div></div>',
+        unsafe_allow_html=True,
+    )
+    if st.button("Logout", icon=":material/logout:", key="side_logout", width="stretch", wrap=True):
+        st.session_state["logged_in"] = False
+        for _key in ("user", "auth_mode", "sidebar_page", "active_page", "page", "hasil_form"):
+            st.session_state.pop(_key, None)
+        st.query_params.clear()
+        st.rerun()
 
 bell_btn_html = (
     '<div style="width:38px;height:38px;border-radius:50%;background:#ffffff;border:1px solid #e2e8f0;'
@@ -3981,22 +4611,31 @@ navbar_html = (
     f'</div>'
     f'</div>'
 )
-st.markdown(navbar_html, unsafe_allow_html=True)
+# Top navbar intentionally removed; navigation lives in the sidebar.
 
 if MODEL is None:
     st.error("Model `models/best_model.pkl` belum ditemukan. Jalankan dulu: `python scripts/train_model.py`")
     st.stop()
 
-processing_consent = st.checkbox(
-    "Saya memahami bahwa skor ini hanya skrining awal. Saya menyetujui data pemeriksaan "
-    "disimpan untuk riwayat akun dan, jika memakai AI, data klinis/dokumen diproses "
-    "oleh penyedia AI eksternal yang dikonfigurasi.",
-    key="processing_consent",
+show_processing_consent = (
+    st.session_state.get("page", "input") != "output"
+    and st.session_state.get("screening_step", "input") != "result"
+    and st.session_state.get("active_page", "Dashboard") in {"Dashboard", "Skrining Baru", "Upload Lab (AI)"}
 )
-st.caption(
-    "Sebelum mengunggah dokumen, tutupi nama, NIK, alamat, nomor rekam medis, dan "
-    "identitas lain yang tidak diperlukan. Persetujuan WhatsApp diminta terpisah."
-)
+if show_processing_consent:
+    processing_consent = st.checkbox(
+        "Saya memahami bahwa skor ini hanya skrining awal. Saya menyetujui data pemeriksaan "
+        "disimpan untuk riwayat akun dan, jika memakai AI, data klinis/dokumen diproses "
+        "oleh penyedia AI eksternal yang dikonfigurasi.",
+        key="processing_consent",
+        wrap=True,
+    )
+    st.caption(
+        "Sebelum mengunggah dokumen, tutupi nama, NIK, alamat, nomor rekam medis, dan "
+        "identitas lain yang tidak diperlukan. Persetujuan WhatsApp diminta terpisah."
+    )
+else:
+    processing_consent = False
 
 # Inisialisasi status halaman
 if "page" not in st.session_state:
@@ -4021,159 +4660,6 @@ if st.session_state.get("riwayat_owner") != _owner_id:
     st.session_state.pop("last_owner_id", None)
 if "riwayat_page" not in st.session_state:
     st.session_state["riwayat_page"] = 0
-
-
-def _sched_style() -> None:
-    """Suntik CSS kartu Penjadwalan (dipakai mode standalone maupun terpadu)."""
-    st.markdown("""
-    <style>
-    .sch-wrap > div { }
-    .sch-hero {
-      background: linear-gradient(135deg,#0A7295 0%,#0EA5E9 100%);
-      color:#fff; border-radius:20px; padding:18px 22px; margin:6px 0 14px;
-      box-shadow:0 10px 26px rgba(10,114,149,.22); display:flex;
-      align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;
-    }
-    .sch-hero h3 { margin:0; font-size:1.24rem; font-weight:800; letter-spacing:-.2px; }
-    .sch-hero .sch-sub { opacity:.9; font-size:.82rem; margin-top:2px; }
-    .sch-chip {
-      background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.35);
-      border-radius:999px; padding:6px 14px; font-weight:700; font-size:.82rem;
-      display:inline-flex; align-items:center; gap:7px;
-    }
-    .sch-dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
-    .sch-dot-on { background:#22c55e; box-shadow:0 0 0 4px rgba(34,197,94,.25); }
-    .sch-dot-off { background:#f87171; box-shadow:0 0 0 4px rgba(248,113,113,.22); }
-    .sch-card {
-      background:#fff; border:1px solid #e6eef5; border-radius:20px;
-      padding:6px 20px 16px; box-shadow:0 8px 22px rgba(15,42,74,.06);
-    }
-    .sch-card-title {
-      font-size:1.02rem; font-weight:800; color:#0f172a; margin:14px 0 4px;
-      display:flex; align-items:center; gap:9px;
-    }
-    .sch-hint { color:#64748b; font-size:.8rem; margin:0 0 10px; }
-    
-/* TYPOGRAPHY - Dark text on white background */
-body, html, [class*="css"], p, span, div {{
-  color: #212529 !important;
-  line-height: 1.6 !important;
-}}
-
-h1, h2, h3, h4, h5, h6 {{
-  color: #212529 !important;
-  font-weight: 700 !important;
-}}
-
-.stMarkdown {{
-  color: #212529 !important;
-}}
-
-/* CARD STYLING - Clean white cards */
-.element-container {{
-  background: #FFFFFF !important;
-  border: 1px solid #E0E0E0 !important;
-  border-radius: 12px !important;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08) !important;
-  padding: 24px !important;
-  margin-bottom: 16px !important;
-}}
-
-div[data-testid="column"] {{
-  background: #FFFFFF !important;
-  border: 1px solid #E0E0E0 !important;
-  border-radius: 12px !important;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08) !important;
-  padding: 20px !important;
-}}
-
-.block-container {{
-  background: #F8F9FA !important;
-  padding: 2rem !important;
-}}
-</style>
-    """, unsafe_allow_html=True)
-
-
-def _asisten_status_konfig(stt: dict) -> None:
-    """Panel status & konfigurasi BERSAMA untuk modul Asisten + Penjadwalan."""
-    _sched_style()
-    bot_aktif = bool(stt.get("pengingat_thread")) and bool(stt["gateway"].get("configured"))
-    antrean = int(stt.get("inbox_tertunda") or 0)
-    dot = "sch-dot-on" if bot_aktif else "sch-dot-off"
-    status_txt = "Aktif" if bot_aktif else "Tidak Aktif"
-    st.markdown(
-        f'<div class="sch-hero"><div><h3>\U0001F4AC Asisten WhatsApp & Pengingat AI</h3>'
-        f'<div class="sch-sub">Webhook {"aktif" if stt["webhook_aktif"] else "mati"} '
-        f'· scheduler {"berjalan" if stt["pengingat_thread"] else "mati"} '
-        f'· rencana tersimpan {stt["rencana_aktif"]}</div></div>'
-        f'<div style="display:flex;gap:10px;flex-wrap:wrap">'
-        f'<span class="sch-chip"><span class="sch-dot {dot}"></span>Status Bot: {status_txt}</span>'
-        f'<span class="sch-chip">Antrean Pesan: {antrean}</span></div></div>',
-        unsafe_allow_html=True,
-    )
-    if not stt["gateway"]["configured"]:
-        st.warning(
-            "Gateway WhatsApp belum dikonfigurasi (WHATSAPP_PROVIDER/URL/KEY di `.env`). "
-            "Jawaban AI tetap dapat diuji, tetapi tidak akan dikirim ke pasien.")
-    k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Webhook", "Aktif" if stt["webhook_aktif"] else "Mati")
-    k2.metric("Scheduler", "Aktif" if stt["pengingat_thread"] else "Mati",
-              help=f"Siklus ke-{stt['pengingat_siklus']}, terakhir "
-                   f"{stt['pengingat_terakhir'] or '-'}")
-    k3.metric("Rencana tersimpan", stt["rencana_aktif"])
-    k4.metric("Inbox belum dijawab", stt["inbox_tertunda"])
-    for catatan in (stt["webhook_error"], stt["pengingat_error"]):
-        if catatan:
-            st.error(f"Galat latar belakang: {catatan}")
-    if stt["webhook_url"]:
-        st.code(stt["webhook_url"] + "?token=<WA_WEBHOOK_TOKEN>", language="text")
-        st.caption(
-            "Daftarkan URL ini pada dashboard Fonnte (Webhook Reply Message). Penerima "
-            "berjalan di mesin lokal, jadi expose lewat tunnel (ngrok/cloudflared) "
-            "agar Fonnte dapat menjangkaunya.")
-    elif not stt["webhook_token_diisi"]:
-        st.info("Balasan otomatis dari WhatsApp belum aktif: isi `WA_WEBHOOK_ENABLED=true` "
-                "dan `WA_WEBHOOK_TOKEN` di `.env`, lalu jalankan ulang aplikasi.")
-
-
-def _panel_uji(stt: dict, no_wa_login: str) -> None:
-    """Kartu uji pesan simulasi (dipanggil saat Penjadwalan tampil standalone)."""
-    st.markdown('<div class="sch-card"><div class="sch-card-title">'
-                '\U0001F9EA Uji Pesan (Simulasi)</div>'
-                '<div class="sch-hint">Kirim pesan contoh untuk melihat '
-                'jawaban asisten AI. Centang kirim hanya bila gateway aktif.</div>',
-                unsafe_allow_html=True)
-    uji_no = st.text_input("Nomor", value=no_wa_login or "081234567890",
-                           key="sched_uji_no")
-    uji_pesan = st.text_area(
-        "Pesan", value="tolong atur jadwal olahraga saya",
-        key="sched_uji_pesan", height=90)
-    kirim_gw = st.checkbox("Kirim balasan lewat gateway",
-                           value=bool(stt["gateway"].get("configured")),
-                           key="sched_uji_gw")
-    if st.button("\U0001F4E4 Kirim Pesan Uji", width="stretch",
-                 key="sched_uji_kirim"):
-        if not uji_pesan.strip():
-            st.warning("Tulis pesan terlebih dahulu.")
-        else:
-            prof = db_store.profil_pasien_wa(uji_no.strip()) or {}
-            with st.spinner("Model AI memproses..."):
-                res = whatsapp_notifier.proses_balasan(
-                    uji_no.strip(), uji_pesan.strip(),
-                    nama=prof.get("nama", ""), kirim=kirim_gw)
-            st.session_state["sched_uji_hasil"] = res
-    res = st.session_state.get("sched_uji_hasil")
-    if res:
-        st.caption(f"Niat: **{res.get('intent')}**"
-                   + (" · rencana tersimpan" if res.get("rencana_baru") else ""))
-        st.write(res.get("balasan", ""))
-        if res.get("info"):
-            st.caption(("Terkirim — " if res.get("dikirim") else "Tidak dikirim — ")
-                       + str(res["info"]))
-    st.markdown("</div>", unsafe_allow_html=True)
-
-
 
 
 def render_all_patients_dashboard() -> None:
@@ -4203,35 +4689,16 @@ def render_all_patients_dashboard() -> None:
     risiko_sedang = sum(1 for r in all_data if 40 <= r["risiko"] < 70)
     risiko_rendah = sum(1 for r in all_data if r["risiko"] < 40)
     
-    s1, s2, s3, s4 = st.columns(4, gap="small")
-    with s1:
-        st.markdown(
-            f'<div class="riwayat-stat-card"><div class="riwayat-stat-num">{total}</div>'
-            f'<div class="riwayat-stat-label">Total Pasien</div></div>',
-            unsafe_allow_html=True,
-        )
-    with s2:
-        st.markdown(
-            f'<div class="riwayat-stat-card" style="background: linear-gradient(135deg, #dc2626 0%, #f87171 100%);">'
-            f'<div class="riwayat-stat-num" style="color: white;">{risiko_tinggi}</div>'
-            f'<div class="riwayat-stat-label" style="color: rgba(255,255,255,0.9);">Risiko Tinggi</div></div>',
-            unsafe_allow_html=True,
-        )
-    with s3:
-        st.markdown(
-            f'<div class="riwayat-stat-card" style="background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);">'
-            f'<div class="riwayat-stat-num" style="color: white;">{risiko_sedang}</div>'
-            f'<div class="riwayat-stat-label" style="color: rgba(255,255,255,0.9);">Risiko Sedang</div></div>',
-            unsafe_allow_html=True,
-        )
-    with s4:
-        st.markdown(
-            f'<div class="riwayat-stat-card" style="background: linear-gradient(135deg, #10b981 0%, #34d399 100%);">'
-            f'<div class="riwayat-stat-num" style="color: white;">{risiko_rendah}</div>'
-            f'<div class="riwayat-stat-label" style="color: rgba(255,255,255,0.9);">Risiko Rendah</div></div>',
-            unsafe_allow_html=True,
-        )
-    
+    stat_total, stat_tinggi, stat_sedang, stat_rendah = st.columns(4, gap="small")
+    with stat_total:
+        st.metric("Total Pasien", total, border=True, height="stretch")
+    with stat_tinggi:
+        st.metric("Risiko Tinggi", risiko_tinggi, border=True, height="stretch")
+    with stat_sedang:
+        st.metric("Risiko Sedang", risiko_sedang, border=True, height="stretch")
+    with stat_rendah:
+        st.metric("Risiko Rendah", risiko_rendah, border=True, height="stretch")
+
     # Filter dan Pencarian
     col_cari, col_filter = st.columns([2.0, 1.15], gap="small")
     with col_cari:
@@ -4287,9 +4754,14 @@ def render_all_patients_dashboard() -> None:
     
     # Tampilkan data
     if not baris:
+        empty_message = (
+            "Belum ada data pemeriksaan pasien."
+            if not all_data
+            else "Tidak ada data pasien yang cocok dengan pencarian/filter."
+        )
         st.markdown(
-            '<div class="riwayat-table-wrap"><div class="riwayat-empty">'
-            '🔍 Tidak ada data pasien yang cocok dengan pencarian/filter.</div></div>',
+            f'<div class="riwayat-table-wrap"><div class="riwayat-empty">'
+            f'{html.escape(empty_message)}</div></div>',
             unsafe_allow_html=True,
         )
     else:
@@ -4301,13 +4773,10 @@ def render_all_patients_dashboard() -> None:
             # Tentukan kategori risiko
             if r["risiko"] >= 70:
                 kategori_badge = "🔴 Tinggi"
-                badge_color = "#dc2626"
             elif r["risiko"] >= 40:
                 kategori_badge = "🟡 Sedang"
-                badge_color = "#f59e0b"
             else:
                 kategori_badge = "🟢 Rendah"
-                badge_color = "#10b981"
             
             table_data.append({
                 "Tanggal": r["tanggal"],
@@ -4329,394 +4798,143 @@ def render_all_patients_dashboard() -> None:
             height=min(len(baris) * 35 + 38, 400)
         )
     
-    # Kontrol paginasi
-    if total_halaman > 1:
-        col_prev, col_info, col_next = st.columns([1, 2, 1])
-        with col_prev:
-            if st.button("◀ Sebelumnya", disabled=halaman == 0, key="all_pat_prev"):
-                st.session_state["all_patients_page"] = max(0, halaman - 1)
-                st.rerun()
-        with col_info:
-            st.markdown(
-                f'<div style="text-align:center;padding-top:6px;font-size:0.9rem;color:#64748b;">'
-                f'Halaman {halaman + 1} dari {total_halaman}</div>',
-                unsafe_allow_html=True,
-            )
-        with col_next:
-            if st.button("Selanjutnya ▶", disabled=halaman >= total_halaman - 1, key="all_pat_next"):
-                st.session_state["all_patients_page"] = min(total_halaman - 1, halaman + 1)
-                st.rerun()
-    
-    # Export ke CSV (opsional)
+    # Kontrol paginasi hanya muncul bila ada hasil.
+    if data:
+        st.caption(f"Menampilkan {mulai + 1}–{mulai + len(baris)} dari {len(data)} pasien")
+        if total_halaman > 1:
+            with st.container(horizontal=True, horizontal_alignment="center", gap="small", vertical_alignment="center"):
+                if st.button("◀ Sebelumnya", disabled=halaman == 0, key="all_pat_prev", width="content", wrap=True):
+                    st.session_state["all_patients_page"] = max(0, halaman - 1)
+                    st.rerun()
+                st.markdown(
+                    f'<div class="pagination-info">Halaman {halaman + 1} dari {total_halaman}</div>',
+                    unsafe_allow_html=True,
+                )
+                if st.button("Selanjutnya ▶", disabled=halaman >= total_halaman - 1, key="all_pat_next", width="content", wrap=True):
+                    st.session_state["all_patients_page"] = min(total_halaman - 1, halaman + 1)
+                    st.rerun()
+
+    # Ekspor langsung tanpa tombol tambahan; cakupan tetap seluruh data pasien.
     if total > 0:
-        st.markdown("---")
-        if st.button("📥 Export Data ke CSV"):
-            import pandas as pd
-            export_data = []
-            for r in all_data:
-                export_data.append({
-                    "Tanggal": r["tanggal"],
-                    "Nama": r["nama"],
-                    "Usia": r["usia"],
-                    "Jenis Kelamin": r["jenis_kelamin"],
-                    "Skor Risiko": r["risiko"],
-                    "Kategori": r["kategori"],
-                    "Status": r["status"],
-                    "No. WhatsApp": r["no_wa"],
-                    "Email": r["email"],
-                    "Rekomendasi": r["rekomendasi"],
-                    "ID": r["id"],
-                    "User ID": r["user_id"],
-                })
-            
-            df_export = pd.DataFrame(export_data)
-            csv = df_export.to_csv(index=False).encode('utf-8-sig')
-            
-            st.download_button(
-                label="Download CSV",
-                data=csv,
-                file_name="daftar_pasien_semua.csv",
-                mime="text/csv",
-            )
+        import pandas as pd
 
+        export_data = []
+        for r in all_data:
+            export_data.append({
+                "Tanggal": r["tanggal"],
+                "Nama": r["nama"],
+                "Usia": r["usia"],
+                "Jenis Kelamin": r["jenis_kelamin"],
+                "Skor Risiko": r["risiko"],
+                "Kategori": r["kategori"],
+                "Status": r["status"],
+                "No. WhatsApp": r["no_wa"],
+                "Email": r["email"],
+                "Rekomendasi": r["rekomendasi"],
+                "ID": r["id"],
+                "User ID": r["user_id"],
+            })
 
-
-def render_penjadwalan(embed: bool = False) -> None:
-    """Halaman 'Penjadwalan Pola Hidup': pengaturan jadwal pengingat per hari +
-    jam, rencana AI, dan uji pesan. embed=True -> tanpa judul/hero/uji sendiri
-    (status & konfigurasi dirender terpusat oleh modul terpadu)."""
-    _sched_style()
-    if not embed:
-        st.markdown(
-            '<div class="riwayat-title">\U0001F5D3️ Penjadwalan Pola Hidup</div>',
-            unsafe_allow_html=True)
-        st.markdown(
-            '<div class="riwayat-sub">atur pengingat harian, hari aktif, dan rencana '
-            'pola hidup sehat personal untuk tiap pasien.</div>',
-            unsafe_allow_html=True)
-
-    if whatsapp_notifier is None or db_store is None:
-        st.info("Modul notifikasi WhatsApp atau basis data riwayat tidak tersedia.")
-        return
-
-    try:
-        stt = whatsapp_notifier.status_asisten()
-    except Exception as err:  # noqa: BLE001
-        st.error(f"Gagal membaca status asisten: {err}")
-        return
-
-    if not embed:
-        _asisten_status_konfig(stt)
-
-    HARI_LABEL = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
-
-    def _jam_ke_12(jam24: str) -> tuple[str, str, str]:
-        try:
-            h, m = (int(x) for x in jam24.split(":"))
-        except Exception:  # noqa: BLE001
-            h, m = 7, 0
-        si = "PM" if h >= 12 else "AM"
-        h12 = h % 12 or 12
-        return f"{h12:02d}", f"{m:02d}", si
-
-    # --- Kumpulkan pasien: tersimpan di DB + (opsi) pasien login saat ini ---
-    daftar = db_store.daftar_pola_hidup(aktif_only=False)
-    peta: dict[str, dict] = {}
-    for r in daftar:
-        nama = r.get("nama") or "Pasien"
-        peta[f"{nama} · {r['no_wa']}"] = r
-    kontak = st.session_state.get("pasien_kontak", {})
-    user = st.session_state.get("user", {}) or {}
-    no_wa_login = (kontak.get("no_wa") or "").strip()
-    if no_wa_login and not any(no_wa_login in k for k in peta):
-        nama_login = kontak.get("nama") or user.get("name") or "Pasien"
-        peta[f"{nama_login} · {no_wa_login} (pasien aktif)"] = {
-            "no_wa": whatsapp_notifier.normalize_number(no_wa_login),
-            "nama": nama_login, "rencana": "", "permintaan": "",
-            "jam_pengingat": "07:00", "hari": "0,1,2,3,4,5,6", "aktif": 0,
-        }
-    if not peta:
-        st.info(
-            "Belum ada pasien untuk dijadwalkan. Jalankan prediksi atau isi "
-            "nomor WhatsApp pasien pada tab Input Manual terlebih dahulu.")
-        return
-
-    opsi = list(peta.keys())
-    default_idx = next((i for i, k in enumerate(opsi) if "pasien aktif" in k), 0)
-
-    if embed:
-        col_a = st.container()
-        col_b = None
-    else:
-        col_a, col_b = st.columns([1.35, 1.0], gap="medium")
-
-    with col_a:
-        st.markdown('<div class="sch-card"><div class="sch-card-title">'
-                    '\U0001F5D3️ Pengaturan Jadwal Pengingat Pasien</div>'
-                    '<div class="sch-hint">Pilih pasien, tentukan hari & jam '
-                    'pengingat, lalu simpan.</div>', unsafe_allow_html=True)
-        pilih = st.selectbox("Pilih Pasien", opsi, index=default_idx, key="sched_pasien")
-        rek = peta[pilih]
-        no_wa = rek["no_wa"]
-        nama = rek.get("nama") or ""
-
-        set_hari = db_store.parse_hari(rek.get("hari"))
-        hari_default = [HARI_LABEL[i] for i in sorted(set_hari)]
-        hb, hm, hs = _jam_ke_12(rek.get("jam_pengingat") or "07:00")
-
-        hari_pilih = st.multiselect(
-            "Hari Pengingat Aktif", HARI_LABEL, default=hari_default,
-            key=f"sched_hari_{no_wa}",
-            help="Hari saat pengingat otomatis dikirim (0=Senin..6=Minggu).")
-
-        jc, mc, sc = st.columns(3, gap="small")
-        with jc:
-            jam_12 = st.selectbox("Jam", [f"{i:02d}" for i in range(1, 13)],
-                                  index=int(hb) - 1, key=f"sched_jam_{no_wa}")
-        with mc:
-            menit = st.selectbox("Menit", ["00", "15", "30", "45"],
-                                 index=["00", "15", "30", "45"].index(hm) if hm in ("00", "15", "30", "45") else 0,
-                                 key=f"sched_menit_{no_wa}")
-        with sc:
-            siang = st.selectbox("AM/PM", ["AM", "PM"], index=0 if hs == "AM" else 1,
-                                 key=f"sched_amPM_{no_wa}")
-        h24 = (int(jam_12) % 12) + (12 if siang == "PM" else 0)
-        jam_24 = f"{h24:02d}:{menit}"
-        st.caption(f'Jam pengingat tersimpan dalam 24 jam: **{jam_24}**')
-
-        permintaan = st.text_input(
-            "Permintaan / fokus rencana (opsional)",
-            value=rek.get("permintaan") or "",
-            placeholder="mis. turunkan kolesterol & jalan pagi", key=f"sched_req_{no_wa}")
-
-        st.markdown('<div class="sch-card-title">\U0001F4DD Rencana Pola Hidup '
-                    '(Otomatis dari AI)</div>', unsafe_allow_html=True)
-        kolom_rencana = st.text_area(
-            "Isi rencana (bisa diedit manual atau dibangkitkan AI)",
-            value=rek.get("rencana") or "",
-            height=210, key=f"sched_rencana_{no_wa}",
-            label_visibility="collapsed")
-
-        gc1, gc2 = st.columns([1, 1.4], gap="small")
-        with gc1:
-            if st.button("✨ Bangkitkan dengan AI", width="stretch",
-                         key=f"sched_ai_{no_wa}"):
-                profil = db_store.profil_pasien_wa(no_wa) or {}
-                with st.spinner("Model AI menyusun rencana pola hidup..."):
-                    teks = ""
-                    if ai_router is not None:
-                        try:
-                            teks = ai_router.rencana_pola_hidup(
-                                permintaan or "atur jadwal pola hidup sehat",
-                                profil, nama)
-                        except Exception as err:  # noqa: BLE001
-                            st.warning(f"AI gagal: {err}")
-                    if teks:
-                        st.session_state[f"sched_rencana_{no_wa}"] = teks
-                        st.rerun()
-                    else:
-                        st.info("Tidak ada keluaran AI; isi rencana secara manual.")
-        with gc2:
-            if st.button("\U0001F4BE Simpan & Aktifkan Jadwal", type="primary",
-                         width="stretch", key=f"sched_save_{no_wa}"):
-                if not kolom_rencana.strip():
-                    st.warning("Isi atau bangkitkan rencana terlebih dahulu.")
-                elif not hari_pilih:
-                    st.warning("Pilih minimal satu hari pengingat.")
-                else:
-                    idx = [HARI_LABEL.index(h) for h in hari_pilih]
-                    ok = db_store.simpan_pola_hidup(
-                        no_wa, nama, kolom_rencana.strip(), permintaan.strip(),
-                        jam_24, ",".join(str(i) for i in idx))
-                    if ok:
-                        st.success(f"Jadwal aktif: {', '.join(hari_pilih)} pukul {jam_24} "
-                                   f"untuk {nama or no_wa}.")
-                    else:
-                        st.error("Gagal menyimpan jadwal.")
-        st.markdown("</div>", unsafe_allow_html=True)
-
-    if col_b is not None:
-        with col_b:
-            _panel_uji(stt, no_wa_login)
-
-
-def render_asisten_whatsapp(embed: bool = False) -> None:
-    """Tab/panel Asisten WhatsApp: uji chat dua arah, kelola rencana, dan inbox.
-    embed=True -> status & konfigurasi dirender terpusat oleh modul terpadu."""
-    if not embed:
-        st.markdown(
-            '<div class="card-header-plain">💬 Asisten WhatsApp Pasien (AI Dua Arah)</div>',
-            unsafe_allow_html=True)
-        st.caption(
-            "Model utama 9Router menjawab chat pasien secara empatik, menyusun rencana "
-            "pola hidup berdasar riwayat di database, dan mengirim pengingat harian "
-            "yang isinya berganti tiap hari.")
-        st.caption(
-            "Di WhatsApp, pasien dapat membalas 'ubah jadwal jam 08:30', "
-            "'hentikan pengingat', atau 'aktifkan pengingat' untuk mengelola jadwalnya.")
-
-    if whatsapp_notifier is None or db_store is None:
-        st.info("Modul notifikasi WhatsApp atau basis data riwayat tidak tersedia.")
-        return
-
-    try:
-        stt = whatsapp_notifier.status_asisten()
-    except Exception as err:
-        st.error(f"Gagal membaca status asisten: {err}")
-        return
-
-    if not embed:
-        _asisten_status_konfig(stt)
-
-    kiri, kanan = st.columns(2, gap="medium")
-
-    with kiri:
-        with st.container(border=True):
-            st.markdown("**Uji chat dua arah (simulasi pesan pasien)**")
-            with st.form("form_uji_wa_chat", clear_on_submit=False):
-                uji_no = st.text_input("Nomor WhatsApp pengirim",
-                                       placeholder="contoh: 081234567890")
-                uji_pesan = st.text_area(
-                    "Isi pesan pasien",
-                    placeholder="mis. tolong atur jadwal olahraga dan menu makan saya")
-                uji_kirim = st.checkbox("Kirim balasan lewat gateway",
-                                        value=bool(stt["gateway"]["configured"]))
-                btn_uji = st.form_submit_button("🤖 Jawab dengan AI", type="primary",
-                                                width="stretch",
-                                                disabled=not st.session_state.get(
-                                                    "processing_consent", False))
-            if btn_uji:
-                if not uji_pesan.strip():
-                    st.warning("Tulis dulu pesan pasien untuk dijawab.")
-                else:
-                    profil_uji = db_store.profil_pasien_wa(uji_no.strip()) or {}
-                    with st.spinner("Model AI menyusun jawaban..."):
-                        st.session_state["uji_wa_hasil"] = whatsapp_notifier.proses_balasan(
-                            uji_no.strip(), uji_pesan.strip(),
-                            nama=profil_uji.get("nama", ""), kirim=uji_kirim)
-            uji = st.session_state.get("uji_wa_hasil")
-            if uji:
-                st.caption(f"Niat terdeteksi: **{uji['intent']}**"
-                           + (" · rencana pola hidup tersimpan" if uji.get("rencana_baru") else ""))
-                st.write(uji["balasan"])
-                if uji.get("info"):
-                    st.caption(("Terkirim — " if uji.get("dikirim") else "Tidak dikirim — ")
-                               + str(uji["info"]))
-
-    with kanan:
-        with st.container(border=True):
-            st.markdown("**Rencana pola hidup & pengingat harian**")
-            daftar = db_store.daftar_pola_hidup(aktif_only=False)
-            if not daftar:
-                st.info("Belum ada rencana tersimpan. Uji formulir di kiri dengan "
-                        "permintaan seperti 'atur jadwal olahraga saya'.")
-            else:
-                peta = {f"{(r['nama'] or 'Pasien')} · {r['no_wa']}": r for r in daftar}
-                pilih = st.selectbox("Pasien", list(peta.keys()))
-                aktif = peta[pilih]
-                st.caption(f"Jam pengingat {aktif['jam_pengingat']} · "
-                           f"status {'aktif' if aktif['aktif'] else 'nonaktif'} · "
-                           f"diperbarui {aktif['diperbarui']}")
-                st.text_area("Isi rencana", value=aktif["rencana"], height=190,
-                             disabled=True, key=f"renc_{aktif['no_wa']}")
-                b1, b2, b3 = st.columns(3)
-                with b1:
-                    if st.button("📣 Kirim sekarang", width="stretch"):
-                        with st.spinner("Menyusun dan mengirim pengingat..."):
-                            terk = whatsapp_notifier.kirim_pengingat_harian(
-                                paksakan=True, target_no_wa=aktif["no_wa"])
-                        if not terk:
-                            st.warning("Gateway belum siap atau nomor tidak cocok.")
-                        for t in terk:
-                            (st.success if t["sukses"] else st.error)(
-                                f"{t['nama'] or t['no_wa']}: {t['info']}")
-                with b2:
-                    label_ubah = "⏸️ Nonaktifkan" if aktif["aktif"] else "▶️ Aktifkan"
-                    if st.button(label_ubah, width="stretch"):
-                        db_store.set_pola_hidup_aktif(aktif["no_wa"], not aktif["aktif"])
-                        st.rerun()
-                with b3:
-                    jam_baru = st.text_input("Jam pengingat", value=aktif["jam_pengingat"],
-                                            help="Format HH:MM (24 jam)")
-                    if st.button("💾 Simpan jam", width="stretch"):
-                        bagian = jam_baru.strip().split(":")
-                        cukup = (len(bagian) == 2 and all(x.isdigit() for x in bagian)
-                                 and 0 <= int(bagian[0]) <= 23 and 0 <= int(bagian[1]) <= 59)
-                        if not cukup:
-                            st.error("Format jam tidak valid, gunakan HH:MM.")
-                        else:
-                            db_store.simpan_pola_hidup(
-                                aktif["no_wa"], aktif["nama"], aktif["rencana"],
-                                aktif["permintaan"], jam_baru.strip(),
-                                aktif.get("hari"))
-                            st.success(f"Pengingat harian disimpan pada jam {jam_baru.strip()}.")
-
-    with st.expander("📥 Kotak masuk WhatsApp (pesan masuk & balasan AI)"):
-        baris = db_store.ambil_wa_inbox(limit=50)
-        if not baris:
-            st.caption("Belum ada pesan masuk.")
-        else:
-            st.dataframe(pd.DataFrame([{
-                "Waktu": b["masuk_pada"],
-                "Dari": b["nama"] or b["pengirim"],
-                "Pesan": b["pesan"],
-                "Balasan AI": (b["balasan"] or "")[:180],
-                "Status": "dijawab" if b["diproses"] else "menunggu",
-            } for b in baris]), width="stretch", hide_index=True)
-
-
-def render_asisten_terpadu() -> None:
-    """Modul TERPADU: menyatukan Asisten WhatsApp & Penjadwalan Pola Hidup dalam
-    satu antarmuka dengan status & konfigurasi bersama, plus navigasi tab inner
-    untuk Penjadwalan/Pengingat dan Asisten Chat/Inbox tanpa kehilangan kemampuan."""
-    st.markdown(
-        '<div class="riwayat-title">\U0001F4AC Asisten WhatsApp &amp; Penjadwalan '
-        'Pola Hidup</div>', unsafe_allow_html=True)
-    st.markdown(
-        '<div class="riwayat-sub">kelola pengingat kesehatan AI, jadwal pola hidup '
-        'pasien, dan notifikasi WhatsApp dari satu tempat yang terpusat.</div>',
-        unsafe_allow_html=True)
-
-    if whatsapp_notifier is None or db_store is None:
-        st.info("Modul notifikasi WhatsApp atau basis data riwayat tidak tersedia.")
-        return
-    if not _is_wa_admin():
-        st.info(
-            "Panel pengelolaan WhatsApp dan inbox pasien hanya tersedia untuk "
-            "operator yang tercantum pada konfigurasi WA_ADMIN_EMAILS."
+        df_export = pd.DataFrame(export_data)
+        csv = df_export.to_csv(index=False).encode('utf-8-sig')
+        st.space("small")
+        st.download_button(
+            label="📥 Export Semua Data ke CSV",
+            data=csv,
+            file_name="daftar_pasien_semua.csv",
+            mime="text/csv",
+            key="all_patients_csv",
+            width="stretch",
+            wrap=True,
         )
-        return
-
-    try:
-        stt = whatsapp_notifier.status_asisten()
-    except Exception as err:  # noqa: BLE001
-        st.error(f"Gagal membaca status asisten: {err}")
-        return
-
-    # --- Status & konfigurasi BERSAMA (satu panel untuk asisten + scheduler) ---
-    _asisten_status_konfig(stt)
-
-    st.write("")
-    t_jadwal, t_asisten = st.tabs(
-        ["\U0001F5D3️ Penjadwalan & Pengingat", "\U0001F4AC Asisten Chat & Inbox"])
-    with t_jadwal:
-        render_penjadwalan(embed=True)
-    with t_asisten:
-        render_asisten_whatsapp(embed=True)
 
 
-# Routing Halaman: Jika pengguna di halaman hasil analisis AI
-if st.session_state.page == "output":
-    render_output_page(st.session_state["hasil_form"])
-else:
-    # Halaman Input Data Pasien (100% fokus pengisian parameter klinis)
-    tab_form, tab_doc, tab_model, tab_riwayat, tab_asisten = st.tabs(
-        ["📋 Input Manual", "🖼️ Upload Lab (AI)", "📊 Model & EDA", "📁 Riwayat Pasien",
-         "💬 Asisten & Penjadwalan"]
+
+def render_chatbot_whatsapp() -> None:
+    """Show webhook health, usage guidance, and this patient's WhatsApp history."""
+    st.markdown('<div class="riwayat-title">💬 Chatbot WhatsApp</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="riwayat-sub">Balas langsung pesan hasil skrining di WhatsApp Anda. '
+        'Chatbot memakai riwayat skrining akun ini sebagai konteks edukasi.</div>',
+        unsafe_allow_html=True,
     )
 
+    health_url = os.getenv(
+        "WA_WEBHOOK_HEALTH_URL", "http://localhost:8503/health"
+    ).strip()
+    webhook_ok = False
+    health_detail = "Server webhook belum aktif atau tidak dapat dijangkau."
+    try:
+        import httpx
+
+        response = httpx.get(health_url, timeout=2)
+        payload = response.json() if response.status_code == 200 else {}
+        webhook_ok = response.status_code == 200 and payload.get("status") == "ok"
+        health_detail = (
+            "Endpoint webhook merespons dengan baik."
+            if webhook_ok else f"Endpoint webhook merespons HTTP {response.status_code}."
+        )
+    except Exception:
+        pass
+
+    status_grid = st.grid(2, min_column_width=280, gap="medium")
+    with status_grid.cell():
+        (st.success if webhook_ok else st.warning)(
+            f"Webhook WhatsApp: {'Aktif' if webhook_ok else 'Mati'}")
+        st.caption(health_detail)
+    with status_grid.cell():
+        st.info(
+            "Cara membalas: lakukan skrining dan pastikan nomor WhatsApp benar. "
+            "Balas pesan hasil skrining yang diterima di aplikasi WhatsApp; "
+            "chatbot akan menjawab otomatis. Untuk gejala darurat, segera hubungi IGD."
+        )
+
+    if db_store is None:
+        st.error("Penyimpanan chat belum tersedia.")
+        return
+    owner_id = _current_owner_id()
+    if not owner_id:
+        st.info("Masuk dengan akun pasien untuk melihat riwayat chat pribadi.")
+        return
+    patient_wa = _current_patient_wa()
+    if not patient_wa:
+        st.warning("Isi nomor WhatsApp Anda di Dashboard agar chat dapat ditautkan ke akun ini.")
+        return
+
+    if st.button("↻ Refresh Riwayat Chat", key="refresh_wa_chat", width="content"):
+        st.rerun()
+
+    logs = db_store.load_wa_chat_logs(owner_id, patient_wa, limit=100)
+    st.subheader("Riwayat Percakapan Saya")
+    st.caption(f"Nomor WhatsApp akun: {patient_wa}")
+    if not logs:
+        st.caption("Belum ada percakapan WhatsApp pada akun ini.")
+        return
+
+    for row in reversed(logs):
+        inbound = row.get("direction") == "inbound"
+        with st.chat_message("user" if inbound else "assistant"):
+            st.caption(f"{row.get('created_at', '')} · {row.get('status', '')}")
+            st.write(row.get("message", ""))
+# Skrining memakai satu tahap aktif agar form dan hasil tidak pernah dirender bersamaan.
+if "screening_step" not in st.session_state:
+    st.session_state.screening_step = "result" if st.session_state.page == "output" else "input"
+stage_container = st.empty()
+
+# Routing Halaman: Jika pengguna di halaman hasil analisis AI
+if st.session_state.page == "output" or st.session_state.screening_step == "result":
+    with stage_container.container(key="output-layout"):
+        render_output_page(st.session_state["hasil_form"])
+else:
+    # Routing halaman tunggal melalui sidebar.
+    active_page = st.session_state.get("active_page", "Dashboard")
+    if active_page == "Chatbot WhatsApp":
+        active_page = "Dashboard"
+        st.session_state.active_page = active_page
+
     # ============================ TAB 1: FORM ==================================
-    with tab_form:
+    if active_page in {"Dashboard", "Skrining Baru"}:
+        dashboard_stage = stage_container.container(key="dashboard-layout")
         curr = st.session_state.get("hasil_form", {})
         idt = st.session_state.get("pasien_kontak", {})
         user_name_default = st.session_state.get("user", {}).get("name", "Tamu")
@@ -4726,7 +4944,7 @@ else:
         p_wa_html = html.escape(str(p_wa_init or "08xxxxxxxxxx"), quote=True)
 
         # Header Judul Halaman Dashboard Kesehatan Pasien
-        st.markdown(f"""
+        dashboard_stage.markdown(f"""
         <div style="margin: 4px 0 16px;">
           <h2 style="font-size: 1.85rem; font-weight: 800; color: #0c3150; margin: 0 0 4px; letter-spacing: -0.4px;">
             Dashboard Kesehatan Pasien
@@ -4738,59 +4956,61 @@ else:
         """, unsafe_allow_html=True)
 
         # Layout Split: Formulir Data di Kiri & Statistik/Rekomendasi di Kanan
-        col_main_form, col_side_stats = st.columns([1.62, 1.0], gap="medium")
+        col_main_form, col_side_stats = dashboard_stage.columns([1.62, 1.0], gap="medium")
 
+        output_rendered = False
         with col_main_form:
             # Card 1: Identitas & Kontak Pasien
             with st.container(border=True):
                 st.markdown('<div class="card-header" style="font-weight:700; color:#0c3150; font-size:1.02rem; margin-bottom:10px;">Identitas &amp; Kontak Pasien 👤</div>', unsafe_allow_html=True)
-                c_nm, c_wa = st.columns([1.3, 1.3], gap="medium")
-                with c_nm:
-                    p_nama = st.text_input("Nama Pasien", value=p_nama_init, placeholder="Tamu")
-                with c_wa:
-                    p_wa = st.text_input("Nomor WhatsApp", value=p_wa_init, placeholder="08xxxxxxxxx atau +62xxxxxxxxx", help="Untuk menyimpan hasil & menerima rekomendasi via WhatsApp.")
+                identity_grid = st.grid(2, min_column_width=240, gap="medium")
+                with identity_grid.cell():
+                    p_nama = st.text_input("Nama Pasien", value=p_nama_init, placeholder="Tamu", key="patient_name")
+                with identity_grid.cell():
+                    p_wa = st.text_input("Nomor WhatsApp", value=p_wa_init, placeholder="08xxxxxxxxx atau +62xxxxxxxxx", help="Untuk menyimpan hasil & menerima rekomendasi via WhatsApp.", key="patient_whatsapp")
 
             st.session_state["pasien_kontak"] = {"nama": (p_nama or "").strip(), "no_wa": (p_wa or "").strip()}
             st.checkbox(
                 "Saya setuju hasil skrining dikirim ke nomor WhatsApp ini.",
                 key="wa_delivery_consent",
+                wrap=True,
             )
 
-            # Sub-Grid: 2 Kolom Parameter Klinis
-            sub1, sub2 = st.columns([1.0, 1.1], gap="medium")
+            # Grid native menurunkan jumlah kolom saat lebar kartu tidak cukup.
+            form_grid = st.grid(2, min_column_width=280, gap="medium")
 
-            with sub1:
+            with form_grid.cell():
                 with st.container(border=True):
                     st.markdown('<div class="card-header" style="font-weight:700; color:#0c3150; font-size:0.98rem;">🧑‍💼 Data Dasar, Lab &amp; Gejala 🩸</div>', unsafe_allow_html=True)
 
-                    c_u, c_jk = st.columns([0.8, 1.4], gap="small")
-                    with c_u:
-                        age = st.number_input("Usia", 20, 95, int(curr.get("age", 58)), step=1)
-                    with c_jk:
-                        sex_idx = 0 if curr.get("sex", "Male") == "Male" else 1
-                        sex = st.radio("Jenis Kelamin", ["Male", "Female"], index=sex_idx, horizontal=True,
-                                       format_func=lambda v: "👨 Pria" if v == "Male" else "👩 Wanita")
+                    age_min, age_max = input_validation.FIELD_RANGES["age"]
+                    age_default = min(max(float(curr.get("age", 58)), age_min), age_max)
+                    age = st.number_input(
+                        "Usia (tahun)", int(age_min), int(age_max), int(age_default), step=1,
+                        key="patient_age")
+                    sex_idx = 0 if curr.get("sex", "Male") == "Male" else 1
+                    sex = st.radio(
+                        "Jenis kelamin", ["Male", "Female"], index=sex_idx, horizontal=True,
+                        format_func=lambda v: "👨 Pria" if v == "Male" else "👩 Wanita",
+                        key="patient_sex")
 
-                    st.markdown('<div class="field-label-top">Tekanan Darah Istirahat</div>', unsafe_allow_html=True)
-                    c_tb1, c_tb2 = st.columns([3.0, 1.2], gap="small")
-                    with c_tb1:
-                        trestbps = st.number_input("trestbps", 70, 240, int(curr.get("trestbps", 130)), step=1, label_visibility="collapsed")
-                    with c_tb2:
-                        st.markdown('<div class="unit-badge">mmHg</div>', unsafe_allow_html=True)
+                    bp_min, bp_max = input_validation.FIELD_RANGES["trestbps"]
+                    bp_default = min(max(float(curr.get("trestbps", 130)), bp_min), bp_max)
+                    trestbps = st.number_input(
+                        "Tekanan darah istirahat (mmHg)", int(bp_min), int(bp_max), int(bp_default),
+                        step=1, key="patient_trestbps")
 
-                    st.markdown('<div class="field-label-top">Kolesterol Total</div>', unsafe_allow_html=True)
-                    c_ch1, c_ch2 = st.columns([3.0, 1.2], gap="small")
-                    with c_ch1:
-                        chol = st.number_input("chol", 80, 650, int(curr.get("chol", 220)), step=1, label_visibility="collapsed")
-                    with c_ch2:
-                        st.markdown('<div class="unit-badge">mg/dL</div>', unsafe_allow_html=True)
+                    chol_min, chol_max = input_validation.FIELD_RANGES["chol"]
+                    chol_default = min(max(float(curr.get("chol", 220)), chol_min), chol_max)
+                    chol = st.number_input(
+                        "Kolesterol total (mg/dL)", int(chol_min), int(chol_max), int(chol_default),
+                        step=1, key="patient_chol")
 
-                    st.markdown('<div class="field-label-top">Tipe Nyeri Dada</div>', unsafe_allow_html=True)
                     cp_opts = ["typical angina", "atypical angina", "non-anginal", "asymptomatic"]
                     curr_cp = str(curr.get("cp", "asymptomatic"))
                     cp_idx = cp_opts.index(curr_cp) if curr_cp in cp_opts else 3
                     cp = st.selectbox(
-                        "cp",
+                        "Tipe nyeri dada",
                         cp_opts,
                         index=cp_idx,
                         format_func=lambda v: {
@@ -4799,78 +5019,62 @@ else:
                             "non-anginal": "Non-anginal",
                             "asymptomatic": "Asimptomatik (Tanpa Nyeri)"
                         }[v],
-                        label_visibility="collapsed"
+                        key="patient_cp",
                     )
 
-                    c_fbs, c_exang = st.columns(2, gap="small")
-                    with c_fbs:
-                        st.markdown('<div class="field-label-top">Gula Darah &gt; 120</div>', unsafe_allow_html=True)
-                        fbs = st.toggle("fbs", value=bool(curr.get("fbs", False)), label_visibility="collapsed")
-                    with c_exang:
-                        st.markdown('<div class="field-label-top">Nyeri Saat Olahraga</div>', unsafe_allow_html=True)
-                        curr_exang = bool(curr.get("exang", False))
-                        exang = st.toggle("exang", value=curr_exang, key="exang_key", label_visibility="collapsed")
+                    fbs = st.toggle(
+                        "Gula darah puasa >120 mg/dL",
+                        value=bool(curr.get("fbs", False)), key="patient_fbs", wrap=True)
+                    exang = st.toggle(
+                        "Nyeri saat olahraga",
+                        value=bool(curr.get("exang", False)), key="exang_key", wrap=True)
 
-            with sub2:
+            with form_grid.cell():
                 with st.container(border=True):
                     st.markdown('<div class="card-header" style="font-weight:700; color:#0c3150; font-size:0.98rem;">🫀 Pemeriksaan Jantung &amp; EKG 🏥</div>', unsafe_allow_html=True)
 
-                    r1, r2 = st.columns([1.1, 1.25], gap="small")
-                    with r1:
-                        st.markdown('<div class="row-label">Detak jantung maksimal</div>', unsafe_allow_html=True)
-                    with r2:
-                        ci, cu = st.columns([2.0, 1.0], gap="small")
-                        thalach = ci.number_input("thalach", 50, 230, int(curr.get("thalach", 140)), step=1, label_visibility="collapsed")
-                        cu.markdown('<div class="unit-badge">bpm</div>', unsafe_allow_html=True)
+                    hr_min, hr_max = input_validation.FIELD_RANGES["thalach"]
+                    hr_default = min(max(float(curr.get("thalach", 140)), hr_min), hr_max)
+                    thalach = st.number_input(
+                        "Detak jantung maksimal (bpm)", int(hr_min), int(hr_max), int(hr_default),
+                        step=1, key="patient_thalach")
 
-                    r1, r2 = st.columns([1.1, 1.25], gap="small")
-                    with r1:
-                        st.markdown('<div class="row-label">Hasil EKG istirahat</div>', unsafe_allow_html=True)
-                    with r2:
-                        ecg_opts = ["normal", "st-t abnormality", "lv hypertrophy"]
-                        curr_ecg = str(curr.get("restecg", "lv hypertrophy"))
-                        ecg_idx = ecg_opts.index(curr_ecg) if curr_ecg in ecg_opts else 2
-                        restecg = st.selectbox("restecg", ecg_opts, index=ecg_idx, label_visibility="collapsed")
+                    ecg_opts = ["normal", "st-t abnormality", "lv hypertrophy"]
+                    curr_ecg = str(curr.get("restecg", "lv hypertrophy"))
+                    ecg_idx = ecg_opts.index(curr_ecg) if curr_ecg in ecg_opts else 2
+                    restecg = st.selectbox(
+                        "Hasil EKG istirahat", ecg_opts, index=ecg_idx, key="patient_restecg")
 
-                    r1, r2 = st.columns([1.1, 1.25], gap="small")
-                    with r1:
-                        st.markdown('<div class="row-label">Kemiringan segmen ST</div>', unsafe_allow_html=True)
-                    with r2:
-                        slope_opts = ["upsloping", "flat", "downsloping"]
-                        curr_slope = str(curr.get("slope", "downsloping"))
-                        slope_idx = slope_opts.index(curr_slope) if curr_slope in slope_opts else 2
-                        slope = st.selectbox("slope", slope_opts, index=slope_idx, label_visibility="collapsed")
+                    slope_opts = ["upsloping", "flat", "downsloping"]
+                    curr_slope = str(curr.get("slope", "downsloping"))
+                    slope_idx = slope_opts.index(curr_slope) if curr_slope in slope_opts else 2
+                    slope = st.selectbox(
+                        "Kemiringan segmen ST", slope_opts, index=slope_idx, key="patient_slope")
 
-                    r1, r2 = st.columns([1.1, 1.25], gap="small")
-                    with r1:
-                        st.markdown('<div class="row-label">Hasil thalassemia</div>', unsafe_allow_html=True)
-                    with r2:
-                        thal_opts = ["normal", "fixed defect", "reversable defect"]
-                        curr_thal = str(curr.get("thal", "normal"))
-                        thal_idx = thal_opts.index(curr_thal) if curr_thal in thal_opts else 0
-                        thal = st.selectbox("thal", thal_opts, index=thal_idx, label_visibility="collapsed")
+                    thal_opts = ["normal", "fixed defect", "reversable defect"]
+                    curr_thal = str(curr.get("thal", "normal"))
+                    thal_idx = thal_opts.index(curr_thal) if curr_thal in thal_opts else 0
+                    thal = st.selectbox(
+                        "Hasil thalassemia", thal_opts, index=thal_idx, key="patient_thal")
 
-                    r1, r2 = st.columns([1.1, 1.25], gap="small")
-                    with r1:
-                        st.markdown('<div class="row-label">Penurunan segmen ST</div>', unsafe_allow_html=True)
-                    with r2:
-                        oldpeak = st.number_input("oldpeak", -3.0, 7.0, float(curr.get("oldpeak", 0.50)), 0.01, format="%.2f",
-                                                  label_visibility="collapsed")
+                    st_min, st_max = input_validation.FIELD_RANGES["oldpeak"]
+                    st_default = min(max(float(curr.get("oldpeak", 0.50)), st_min), st_max)
+                    oldpeak = st.number_input(
+                        "Penurunan segmen ST", float(st_min), float(st_max), st_default,
+                        0.01, format="%.2f", key="patient_oldpeak")
 
-                    r1, r2 = st.columns([1.1, 1.25], gap="small")
-                    with r1:
-                        st.markdown('<div class="row-label">Pembuluh darah tersumbat</div>', unsafe_allow_html=True)
-                    with r2:
-                        ca_opts = [0, 1, 2, 3]
-                        curr_ca = int(curr.get("ca", 0))
-                        ca_idx = ca_opts.index(curr_ca) if curr_ca in ca_opts else 0
-                        ca = st.selectbox("ca", ca_opts, index=ca_idx, label_visibility="collapsed")
+                    ca_opts = [0, 1, 2, 3]
+                    curr_ca = int(curr.get("ca", 0))
+                    ca_idx = ca_opts.index(curr_ca) if curr_ca in ca_opts else 0
+                    ca = st.selectbox(
+                        "Pembuluh darah tersumbat (0–3)", ca_opts, index=ca_idx, key="patient_ca")
 
             # Tombol Prediksi Risiko Utama (Dark Teal CTA)
-            st.markdown("<div style='margin-top: 14px;'></div>", unsafe_allow_html=True)
+            st.space("medium")
             submitted = st.button(
                 "🧠 Proses Analisis & Prediksi Sekarang", type="primary",
-                width="stretch", disabled=not processing_consent)
+                width="stretch", disabled=not processing_consent,
+                key="predict_screening", wrap=True)
             if submitted:
                 values = dict(
                     age=age, sex=sex, cp=cp, trestbps=trestbps, chol=chol,
@@ -4883,84 +5087,73 @@ else:
                     for error in errors:
                         st.write(f"- {error}")
                 else:
-                    st.session_state["pasien_kontak"] = {
-                        "nama": (p_nama or "").strip(), "no_wa": (p_wa or "").strip()}
-                    st.session_state["hasil_form"] = values
-                    if _catat_riwayat(values):
-                        st.session_state.page = "output"
-                        st.rerun()
+                    stage_container.empty()
+                    with stage_container.container(key="output-layout"):
+                        with st.spinner("Menyiapkan analisis risiko pasien..."):
+                            st.session_state["screening_loading"] = True
+                            st.session_state["pasien_kontak"] = {
+                                "nama": (p_nama or "").strip(), "no_wa": (p_wa or "").strip()}
+                            st.session_state["hasil_form"] = values
+                            record_id = _catat_riwayat(values)
+                        if record_id:
+                            st.session_state["prediction_result"] = values
+                            st.session_state["screening_step"] = "result"
+                            st.session_state["screening_loading"] = False
+                            st.session_state.page = "output"
+                            render_output_page(values)
+                            output_rendered = True
+                        else:
+                            st.error("Hasil belum dapat ditampilkan. Silakan coba kembali dari menu Skrining Baru.")
 
-        with col_side_stats:
-            # Memuat aset gambar statistik 3D Jantung & grafik EKG ungu
-            heart_3d_b64 = ""
-            fp_h = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "heart_3d_statistic.png")
-            if os.path.exists(fp_h):
-                with open(fp_h, "rb") as fh:
-                    heart_3d_b64 = base64.b64encode(fh.read()).decode("utf-8")
+        if not output_rendered:
+            with col_side_stats:
+                # Memuat aset gambar statistik 3D Jantung & grafik EKG ungu
+                heart_3d_b64 = ""
+                fp_h = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "heart_3d_statistic.png")
+                if os.path.exists(fp_h):
+                    with open(fp_h, "rb") as fh:
+                        heart_3d_b64 = base64.b64encode(fh.read()).decode("utf-8")
 
-            purple_wave_b64 = ""
-            fp_w = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "purple_wave_graph.png")
-            if os.path.exists(fp_w):
-                with open(fp_w, "rb") as fh:
-                    purple_wave_b64 = base64.b64encode(fh.read()).decode("utf-8")
+                purple_wave_b64 = ""
+                fp_w = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "purple_wave_graph.png")
+                if os.path.exists(fp_w):
+                    with open(fp_w, "rb") as fh:
+                        purple_wave_b64 = base64.b64encode(fh.read()).decode("utf-8")
 
-            # Kalkulasi metrik detak jantung dinamis
-            cur_max_bpm = int(thalach) if "thalach" in locals() else 118
-            cur_avg_bpm = round(cur_max_bpm * 0.70)
-            cur_min_bpm = round(cur_max_bpm * 0.35)
+                # Metrik dan saran mengikuti nilai widget yang sedang terlihat.
+                current_values = dict(
+                    age=age, sex=sex, cp=cp, trestbps=trestbps, chol=chol,
+                    fbs=fbs, thalach=thalach, exang=exang,
+                    restecg=restecg, slope=slope, ca=ca, thal=thal, oldpeak=oldpeak,
+                )
+                cur_max_bpm = int(thalach)
+                cur_avg_bpm = round(cur_max_bpm * 0.70)
+                cur_min_bpm = round(cur_max_bpm * 0.35)
 
-            heart_img_tag = f'<img src="data:image/png;base64,{heart_3d_b64}" alt="3D Heart EKG" style="max-width:230px;width:100%;height:auto;display:block;margin:0 auto 10px;" />' if heart_3d_b64 else '🫀'
-            wave_img_tag = f'<img src="data:image/png;base64,{purple_wave_b64}" alt="EKG Pulse Wave" style="width:100%;height:auto;display:block;margin-top:12px;border-radius:10px;" />' if purple_wave_b64 else ''
+                # Kartu native agar padding, gambar, dan metrik mengikuti layout Streamlit.
+                with st.container(border=True, key="heart-statistics"):
+                    st.markdown('<div class="card-header">Statistik Detak Jantung</div>', unsafe_allow_html=True)
+                    if heart_3d_b64:
+                        with st.container(horizontal_alignment="center"):
+                            st.image(io.BytesIO(base64.b64decode(heart_3d_b64)), width=230)
+                    with st.container(horizontal=True, gap="small", vertical_alignment="center"):
+                        st.metric("Rata-rata*", f"{cur_avg_bpm} BPM", border=True)
+                        st.metric("Minimum*", f"{cur_min_bpm} BPM", border=True)
+                        st.metric("Maksimal", f"{cur_max_bpm} BPM", border=True)
+                    st.caption("*Perkiraan turunan dari detak maksimal, bukan hasil pengukuran sensor.")
 
-            # Kartu 1: Your Heart Statistic & AI Recommendation
-            st.markdown(f"""
-            <div style="background:#ffffff; border-radius:24px; padding:22px 20px 18px; border:1px solid rgba(226,232,240,0.85); box-shadow:0 10px 30px -10px rgba(12,49,80,0.08); margin-bottom:16px;">
-              <div style="font-size:1.02rem; font-weight:800; color:#0c3150; margin-bottom:12px; text-align:left;">
-                Your Heart Statistic &amp; AI Recommendation
-              </div>
-              <div style="text-align:center;">
-                {heart_img_tag}
-              </div>
-              <div style="display:flex; justify-content:space-around; align-items:center; margin-top:8px; padding-top:10px; border-top:1px solid #f1f5f9;">
-                <div style="text-align:center;">
-                  <div style="font-size:0.75rem; color:#475569; font-weight:600;"><span style="color:#2563eb;">●</span> Average</div>
-                  <div style="font-size:1.15rem; font-weight:800; color:#0c3150;">{cur_avg_bpm} <span style="font-size:0.72rem; font-weight:600; color:#64748b;">BPM</span></div>
-                </div>
-                <div style="text-align:center;">
-                  <div style="font-size:0.75rem; color:#475569; font-weight:600;"><span style="color:#9333ea;">●</span> Minimum</div>
-                  <div style="font-size:1.15rem; font-weight:800; color:#0c3150;">{cur_min_bpm} <span style="font-size:0.72rem; font-weight:600; color:#64748b;">BPM</span></div>
-                </div>
-                <div style="text-align:center;">
-                  <div style="font-size:0.75rem; color:#475569; font-weight:600;"><span style="color:#0284c7;">●</span> Maximum</div>
-                  <div style="font-size:1.15rem; font-weight:800; color:#0c3150;">{cur_max_bpm} <span style="font-size:0.72rem; font-weight:600; color:#64748b;">BPM</span></div>
-                </div>
-              </div>
-            </div>
-            """, unsafe_allow_html=True)
-
-            # Kartu 2: Rekomendasi Personal (Generative AI)
-            st.markdown(f"""
-            <div style="background:#ffffff; border-radius:24px; padding:20px 20px 16px; border:1px solid rgba(226,232,240,0.85); box-shadow:0 10px 30px -10px rgba(12,49,80,0.08);">
-              <div style="font-size:1.0rem; font-weight:800; color:#0c3150; margin-bottom:10px;">
-                Rekomendasi Personal (Generative AI)
-              </div>
-              <div style="margin-bottom:10px;">
-                <span style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; border-radius:20px; padding:3px 12px; font-size:0.78rem; font-weight:700;">
-                  Tingkat Risiko: 41% (Tren Sedang)
-                </span>
-              </div>
-              <ul style="font-size:0.83rem; color:#334155; line-height:1.55; margin:0 0 10px; padding-left:18px;">
-                <li>Kurangi asupan kolesterol dan lemak jenuh</li>
-                <li>Jaga aktivitas fisik intensitas sedang 30 menit sehari</li>
-                <li>Lakukan pemantauan EKG berkala</li>
-              </ul>
-              {wave_img_tag}
-            </div>
-            """, unsafe_allow_html=True)
+                with st.container(border=True, key="pre-analysis-recommendations"):
+                    st.markdown('<div class="card-header">Rekomendasi Awal Personal</div>', unsafe_allow_html=True)
+                    st.info("Skor skrining awal belum dihitung. Lengkapi data pasien lalu jalankan analisis untuk melihat hasil personal.")
+                    for saran in saran_kartu(current_values):
+                        st.markdown(f"**{saran['judul']}**  \n{saran['teks']}")
+                    if purple_wave_b64:
+                        st.image(io.BytesIO(base64.b64decode(purple_wave_b64)), width="stretch")
 
     # ============================ TAB 2: DOKUMEN ===============================
-    with tab_doc:
-        with st.container(border=True):
+    elif active_page == "Upload Lab (AI)":
+        upload_stage = stage_container.container(key="upload-layout")
+        with upload_stage.container(border=True):
             st.markdown('<div class="card-header">📸 Unggah Foto / Scan / PDF Hasil Lab</div>', unsafe_allow_html=True)
             st.markdown(
                 "**Gemini Multimodal** membaca dokumen lab dan mengekstrak metrik kesehatan secara otomatis. "
@@ -4988,7 +5181,7 @@ else:
             extracted = st.session_state.get("ekstrak")
 
         if extracted:
-            with st.container(border=True):
+            with upload_stage.container(border=True):
                 st.markdown('<div class="card-header">✅ Hasil Ekstraksi Dokumen</div>', unsafe_allow_html=True)
                 st.warning(
                     "Periksa dan koreksi setiap nilai. Semua fitur wajib tersedia; "
@@ -5052,17 +5245,27 @@ else:
                         for error in errors:
                             st.write(f"- {error}")
                     else:
-                        st.session_state["hasil_form"] = reviewed_values
-                        if _catat_riwayat(reviewed_values):
-                            st.session_state.page = "output"
-                            st.rerun()
+                        stage_container.empty()
+                        with stage_container.container(key="output-layout"):
+                            with st.spinner("Menyiapkan analisis dari dokumen lab..."):
+                                st.session_state["screening_loading"] = True
+                                st.session_state["hasil_form"] = reviewed_values
+                                record_id = _catat_riwayat(reviewed_values)
+                            if record_id:
+                                st.session_state["prediction_result"] = reviewed_values
+                                st.session_state["screening_step"] = "result"
+                                st.session_state["screening_loading"] = False
+                                st.session_state.page = "output"
+                                render_output_page(reviewed_values)
+                            else:
+                                st.error("Hasil belum dapat ditampilkan. Silakan coba kembali dari menu Upload Lab (AI).")
 
     # ============================ TAB 3: INFO MODEL ============================
-    with tab_model:
+    elif False:  # Halaman Model & EDA dihapus dari produk ML pengguna.
         with st.container(border=True):
             st.markdown('<div class="card-header">📊 Tentang Model AI & Evaluasi</div>', unsafe_allow_html=True)
             st.markdown(
-                "Aplikasi ini menggabungkan **Predictive AI** (model Machine Learning scikit-learn / XGBoost) untuk estimasi probabilitas risiko "
+                "Aplikasi ini menggabungkan **Predictive AI** (model Machine Learning scikit-learn / XGBoost) untuk menghitung skor skrining awal "
                 "dan **Generative AI** (Google Gemini) untuk menghasilkan edukasi dan rekomendasi personal secara empatik."
             )
 
@@ -5091,26 +5294,22 @@ else:
             st.bar_chart(imp, horizontal=True)
 
     # ============================ TAB 4: RIWAYAT PASIEN =======================
-    with tab_riwayat:
-        sub_tab1, sub_tab2 = st.tabs(["📂 Riwayat Saya", "👥 Daftar Semua Pasien"])
-        
-        with sub_tab1:
+    elif active_page == "Riwayat Pasien":
+        with stage_container.container(key="history-layout"):
             render_riwayat_dashboard()
-        
-        with sub_tab2:
-            render_all_patients_dashboard()
 
-    # ============ TAB 5: ASISTEN WHATSAPP & PENJADWALAN (TERPADU) =============
-    with tab_asisten:
-        render_asisten_terpadu()
+    else:
+        with stage_container.container():
+            st.info("Halaman belum tersedia.")
 
 # ---------------------------------------------------------------------------
 # Banner Peringatan Medis (Footer Disclaimer)
 # ---------------------------------------------------------------------------
-st.markdown(
-    '<div class="disclaimer-banner">'
-    '⚠️ <div><b>Alat deteksi dini & edukasi — BUKAN pengganti diagnosis dokter.</b> Mohon konsultasikan hasil ini dengan dokter Anda.</div>'
-    '</div>',
-    unsafe_allow_html=True,
-)
+if not (st.session_state.get("page") == "output" or st.session_state.get("screening_step") == "result"):
+    st.markdown(
+        '<div class="disclaimer-banner">'
+        '⚠️ <div><b>Alat deteksi dini & edukasi — BUKAN pengganti diagnosis dokter.</b> Mohon konsultasikan hasil ini dengan dokter Anda.</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
 

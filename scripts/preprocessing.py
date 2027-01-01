@@ -47,6 +47,25 @@ def load_raw(path: str = "data/heart_disease.csv") -> pd.DataFrame:
     return df.rename(columns={"thalch": "thalach"})
 
 
+def _coerce_binary(value):
+    """Return 0/1 for common boolean representations, otherwise NaN."""
+    if pd.isna(value):
+        return np.nan
+    if isinstance(value, (bool, np.bool_)):
+        return int(value)
+    normalized = str(value).strip().lower()
+    return {
+        "true": 1, "1": 1, "yes": 1, "ya": 1, "y": 1,
+        "false": 0, "0": 0, "no": 0, "tidak": 0, "n": 0,
+    }.get(normalized, np.nan)
+
+
+def drop_clinical_duplicates(df: pd.DataFrame) -> pd.DataFrame:
+    """Remove exact duplicate clinical records while ignoring source identifiers."""
+    clinical_columns = [c for c in df.columns if c not in {"id", "dataset"}]
+    return df.drop_duplicates(subset=clinical_columns, keep="first").copy()
+
+
 def build_training_frame(df: pd.DataFrame) -> pd.DataFrame:
     """Ubah data mentah -> frame bersih (fitur + target biner).
 
@@ -61,9 +80,9 @@ def build_training_frame(df: pd.DataFrame) -> pd.DataFrame:
     # --- 2. Buang kolom non-klinis ---
     df = df.drop(columns=[c for c in ["id", "dataset", "num"] if c in df.columns])
 
-    # --- 3. Bool -> int ---
+    # --- 3. Bool -> int (CSV booleans and string variants share one rule) ---
     for col in ["fbs", "exang"]:
-        df[col] = df[col].map({True: 1, False: 0, "TRUE": 1, "FALSE": 0})
+        df[col] = df[col].map(_coerce_binary)
 
     # --- 4. Nol mustahil secara klinis -> NaN (hanya pada data mentah yang
     #        punya kolom 'dataset'; saat inference input manusia diasumsikan valid,
@@ -72,7 +91,13 @@ def build_training_frame(df: pd.DataFrame) -> pd.DataFrame:
         df[col] = df[col].replace({0: np.nan})
     # oldpeak boleh 0 (normal), tidak diubah. trestbps min riil >0.
 
-    # --- 5. thal: '0' tidak ada di data ini; biarkan NaN ditangani pipeline ---
+    # --- 5. Normalisasi kategori kosong menjadi missing agar imputasi
+    #        most_frequent benar-benar berlaku (dataset UCI memakai string
+    #        kosong pada beberapa kolom kategorikal). ---
+    for col in CATEGORICAL_FEATURES:
+        df[col] = df[col].replace(r"^\s*$", np.nan, regex=True)
+
+    # thal: '0' tidak ada di data ini; biarkan NaN ditangani pipeline.
     return df[ALL_FEATURES + [TARGET]]
 
 
@@ -103,25 +128,8 @@ def prepare_input(raw_values: dict) -> pd.DataFrame:
     # Keep categorical labels as strings: the fitted OneHotEncoder is trained
     # on the source labels, not on the legacy numeric category maps above.
     for col in ("fbs", "exang"):
-        if col not in row:
-            continue
-        value = row[col]
-        if isinstance(value, str):
-            normalized = value.strip().lower()
-            binary = {
-                "true": 1, "1": 1, "yes": 1, "y": 1,
-                "false": 0, "0": 0, "no": 0, "n": 0,
-            }
-            row[col] = binary.get(normalized, np.nan)
-        elif isinstance(value, (bool, np.bool_)):
-            row[col] = int(value)
-        else:
-            try:
-                numeric = float(value)
-            except (TypeError, ValueError):
-                row[col] = np.nan
-            else:
-                row[col] = int(numeric) if numeric in (0, 1) else np.nan
+        if col in row:
+            row[col] = _coerce_binary(row[col])
 
     df = pd.DataFrame([row])
     # Kosongkan fitur yang tidak ikut diinput (mis. dokumen lab hanya punya sebagian)
@@ -133,4 +141,6 @@ def prepare_input(raw_values: dict) -> pd.DataFrame:
     for col in ["age", "fbs", "exang", "oldpeak", "ca"]:
         if col in df.columns:
             df[col] = pd.to_numeric(df[col], errors="coerce")
+    for col in CATEGORICAL_FEATURES:
+        df[col] = df[col].replace(r"^\s*$", np.nan, regex=True)
     return df[ALL_FEATURES]
