@@ -83,10 +83,26 @@ if GEMINI_API_KEY and GEMINI_API_KEY != "ISI_API_KEY_ANDA_DISINI":
     except ImportError:
         pass
 
-# Konfigurasi Google OAuth 2.0
-GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
-GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
-REDIRECT_URI = os.getenv("REDIRECT_URI", "http://localhost:8501/").strip()
+# Konfigurasi Google OAuth 2.0. Streamlit Cloud menyimpan nilainya di st.secrets,
+# sedangkan pengembangan lokal biasanya memakai environment/.env.
+def _oauth_setting(name: str, default: str = "") -> str:
+    value = os.getenv(name, "").strip()
+    if value:
+        return value
+    try:
+        value = st.secrets.get(name, default)
+    except Exception:
+        value = default
+    return str(value).strip()
+
+
+GOOGLE_CLIENT_ID = _oauth_setting("GOOGLE_CLIENT_ID")
+GOOGLE_CLIENT_SECRET = _oauth_setting("GOOGLE_CLIENT_SECRET")
+REDIRECT_URI = (
+    _oauth_setting("GOOGLE_REDIRECT_URI")
+    or _oauth_setting("REDIRECT_URI")
+    or "http://localhost:8501/"
+)
 
 HAS_GOOGLE_AUTH = False
 oauth_client = None
@@ -3102,7 +3118,10 @@ div[data-testid="column"] {{
                 </a>
                 """, unsafe_allow_html=True)
             else:
-                st.caption("ℹ️ Kredensial Google OAuth dapat diatur di `.env`.")
+                st.info(
+                    "Login Google belum dikonfigurasi. Tambahkan `GOOGLE_CLIENT_ID`, "
+                    "`GOOGLE_CLIENT_SECRET`, dan `GOOGLE_REDIRECT_URI` di App settings → Secrets."
+                )
 
             # Footer: Belum punya akun? Daftar Sekarang
             c_f1, c_f2 = st.columns([1.1, 1.0])
