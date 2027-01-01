@@ -2579,8 +2579,7 @@ def generate_google_auth_url() -> str:
     try:
         url = asyncio.run(oauth_client.get_authorization_url(
             redirect_uri=REDIRECT_URI,
-            scope=["openid", "https://www.googleapis.com/auth/userinfo.email", "https://www.googleapis.com/auth/userinfo.profile"],
-            extras_params={"prompt": "select_account"},
+            scope=["openid", "https://www.googleapis.com/auth/userinfo.email", "https://www.googleapis.com/auth/userinfo.profile"]
         ))
         return url
     except Exception as e:
