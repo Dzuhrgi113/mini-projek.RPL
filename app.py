@@ -3010,7 +3010,7 @@ div[data-testid="column"] {{
                 st.session_state["reset_email_pending"] = ""
                 st.session_state["reset_step"] = 1
                 st.rerun()
-      elif st.session_state["auth_mode"] == "login":
+      elif st.session_state["auth_mode"] in {"login", "register"}:
         # Header Logo Medis di Dalam Kartu
         icon_markup = """
         <svg width="34" height="34" viewBox="0 0 24 24" fill="#0a7295" aria-hidden="true">
@@ -3145,7 +3145,7 @@ div[data-testid="column"] {{
 
         # Tampilan 2: Mode Pendaftaran (Register)
         elif st.session_state["auth_mode"] == "register":
-            st.markdown(f"""
+            st.html(textwrap.dedent(f"""
             <div class="fade-in-up modern-white-card">
               <div style="display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:16px;">
                 {icon_markup}
@@ -3160,7 +3160,7 @@ div[data-testid="column"] {{
                 Mulai skrining dan analisis kardiovaskular cerdas
               </div>
             </div>
-            """, unsafe_allow_html=True)
+            """))
 
             with st.form("form_register_modern", clear_on_submit=False):
                 reg_name = st.text_input("Nama Lengkap", placeholder="dr. Ahmad Dahlan / Siti Rahma")
